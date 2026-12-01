@@ -107,7 +107,8 @@ jobs:
       contents: read
     uses: ./.github/workflows/_reusable-test-container-push-ecr.yml
     with:
-      runner: ubuntu-24.04-arm
+      # The deploy pipeline's CodeBuild test project is LINUX_CONTAINER (x86_64), so build an amd64 image
+      runner: ubuntu-24.04
       docker-context-directory: ./example-credential-issuer
     secrets:
       AWS_ROLE_ARN: ${{ secrets.BUILD_EXAMPLE_CRI_GH_ACTIONS_ROLE_ARN }}
