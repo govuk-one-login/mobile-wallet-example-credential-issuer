@@ -11,6 +11,11 @@ COPY --chown=nonroot:nonroot build.gradle settings.gradle gradlew gradlew.bat co
 COPY --chown=nonroot:nonroot gradle/ gradle/
 RUN chown nonroot:nonroot /app
 
+# The deploy pipeline's buildspec invokes /run-tests.sh, so expose a wrapper at the filesystem root.
+# (A symlink would break run-tests.sh, which cd's to dirname "$0".)
+RUN printf '#!/bin/bash\nexec /app/run-tests.sh "$@"\n' > /run-tests.sh \
+    && chmod 755 /run-tests.sh
+
 USER nonroot
 
 # Pre-fetch the Gradle distribution and dependencies and compile the tests,
