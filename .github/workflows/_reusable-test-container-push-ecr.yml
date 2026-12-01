@@ -4,7 +4,7 @@ on:
   workflow_call:
     inputs:
       runner:
-        description: GitHub runner label. Must match the CPU architecture of the image being built (e.g. ubuntu-24.04-arm for arm64).
+        description: GitHub runner label. Must be an x86_64 runner, as the image is built for linux/amd64 to run in the pipeline's LINUX_CONTAINER CodeBuild projects.
         required: false
         default: 'ubuntu-24.04'
         type: string
@@ -67,6 +67,6 @@ jobs:
           ECR_REPOSITORY: ${{ secrets.TEST_ECR_REPOSITORY }}
           IMAGE_TAG: latest
         run: |
-          docker build -f Dockerfile.test -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG .
+          docker build --platform linux/amd64 -f Dockerfile.test -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG .
           docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
           cosign sign --key awskms:///${CONTAINER_SIGN_KMS_KEY} $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
