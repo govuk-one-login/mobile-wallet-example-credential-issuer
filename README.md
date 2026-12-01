@@ -1,4 +1,4 @@
-# Mobile Wallet Example Credential Issuer.
+# Mobile Wallet Example Credential Issuer
 
 ## Project structure
 
