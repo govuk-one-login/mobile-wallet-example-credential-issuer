@@ -12,6 +12,16 @@ on:
         description: Directory containing the Dockerfile / build context.
         required: true
         type: string
+      dockerfile:
+        description: Dockerfile to build, relative to docker-context-directory.
+        required: false
+        default: 'Dockerfile.test'
+        type: string
+      image-tag:
+        description: Tag to push the image under.
+        required: false
+        default: 'latest'
+        type: string
       gitRef:
         description: Branch name, tag or commit SHA to check out (empty uses the default ref for the triggering event).
         required: false
@@ -65,8 +75,9 @@ jobs:
           CONTAINER_SIGN_KMS_KEY: ${{ secrets.CONTAINER_SIGN_KMS_KEY }}
           ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
           ECR_REPOSITORY: ${{ secrets.TEST_ECR_REPOSITORY }}
-          IMAGE_TAG: latest
+          IMAGE_TAG: ${{ inputs.image-tag }}
+          DOCKERFILE: ${{ inputs.dockerfile }}
         run: |
-          docker build -f Dockerfile.test -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG .
+          docker build -f "$DOCKERFILE" -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG .
           docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
           cosign sign --key awskms:///${CONTAINER_SIGN_KMS_KEY} $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG

@@ -1,0 +1,18 @@
+# Build context is the repository root; only send what Dockerfile.harness-test needs.
+*
+!example-credential-issuer/src
+!example-credential-issuer/gradle
+!example-credential-issuer/build.gradle
+!example-credential-issuer/settings.gradle
+!example-credential-issuer/gradlew
+!example-credential-issuer/gradlew.bat
+!example-credential-issuer/config.yml
+!example-credential-issuer/run-tests.sh
+!test-harness/package.json
+!test-harness/package-lock.json
+!test-harness/.npmrc
+!test-harness/tsconfig.json
+!test-harness/jest.config.ts
+!test-harness/src
+!test-harness/test
+!test-harness/run-pipeline-harness.sh
