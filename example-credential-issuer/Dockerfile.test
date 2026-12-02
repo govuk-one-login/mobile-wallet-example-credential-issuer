@@ -2,6 +2,16 @@
 # Uses the same multi-arch Gradle/JDK 17 base image as the main Dockerfile.
 FROM --platform=linux/amd64 gradle:9.8.2-jdk17-noble@sha256:bbe3195a4217ea126ce343ca7283c46d12e74361a3788823c3de507a56e63382
 
+# The deploy pipeline's buildspec runs in this image and calls the AWS CLI
+# (e.g. `aws s3api head-object`), so install AWS CLI v2 (linux/amd64).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl unzip ca-certificates \
+    && curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o /tmp/awscliv2.zip \
+    && unzip -q /tmp/awscliv2.zip -d /tmp \
+    && /tmp/aws/install \
+    && rm -rf /tmp/aws /tmp/awscliv2.zip /var/lib/apt/lists/* \
+    && aws --version
+
 RUN groupadd --system nonroot \
     && useradd --system --gid nonroot --create-home nonroot
 
