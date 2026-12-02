@@ -1,6 +1,6 @@
 #!/bin/bash
 # Runs the test harness against an Example Credential Issuer deployed in an AWS environment.
-# Intended to run inside the pipeline test container (example-credential-issuer/Dockerfile.harness-test),
+# Intended to run inside the pipeline test container (test-harness/Dockerfile.harness-test),
 # not on a developer machine (use run-test-harness.sh for that).
 #
 # For each credential type it: fetches a fresh credential offer from the deployed CRI, starts the harness

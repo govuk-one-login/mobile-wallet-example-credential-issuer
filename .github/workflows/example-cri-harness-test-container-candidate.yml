@@ -22,9 +22,8 @@ jobs:
     uses: ./.github/workflows/_reusable-test-container-push-ecr.yml
     with:
       runner: ubuntu-24.04
-      # Build context is the repo root: the image needs both example-credential-issuer/ and test-harness/
-      docker-context-directory: .
-      dockerfile: example-credential-issuer/Dockerfile.harness-test
+      docker-context-directory: ./test-harness
+      dockerfile: Dockerfile.harness-test
       image-tag: harness-test
       gitRef: ${{ inputs.gitRef }}
     secrets:
