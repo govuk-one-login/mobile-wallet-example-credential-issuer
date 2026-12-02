@@ -3,7 +3,7 @@
 # Intended to run inside the pipeline test container (test-harness/Dockerfile.harness-test),
 # not on a developer machine (use run-test-harness.sh for that).
 #
-# For each credential type it: fetches a fresh credential offer from the deployed CRI, starts the harness
+# For the mDL (mdoc) credential it: fetches a fresh credential offer from the deployed CRI, starts the harness
 # server, runs the harness test suite, then stops the server. Exits non-zero if any run fails.
 #
 # Environment variables:
@@ -57,9 +57,9 @@ if [[ -z "$CLIENT_ID" ]]; then
   fi
 fi
 
-# type|format|itemId (same credentials as .github/workflows/example-credential-issuer-integration-tests.yml)
+# type|format|itemId (mDL entry from .github/workflows/example-credential-issuer-integration-tests.yml)
+# Only mdoc is run in the pipeline.
 CREDENTIALS=(
-  "DigitalVeteranCard|jwt|24f79283-7aae-43d8-9ed9-58f28c05ce63"
   "org.iso.18013.5.1.mDL|mdoc|03266ff7-2cbc-4e26-874d-5a80eb6daf7d"
 )
 
