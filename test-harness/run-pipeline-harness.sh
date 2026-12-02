@@ -17,7 +17,8 @@
 # Other optional variables:
 #   HARNESS_ITEM_ID              Use this existing document itemId instead of creating one (needed in staging)
 #   WALLET_SUBJECT_ID            Wallet subject ID used for the credential offers
-#   HARNESS_SKIP_NEGATIVE_TESTS  'true' to skip the "Credential (Invalid Requests)" tests (see test-harness/README.md)
+#   TEST_ENVIRONMENT             Set by the pipeline. The negative tests are skipped when this is 'build'
+#   HARNESS_SKIP_NEGATIVE_TESTS  'true'/'false' to override whether the "Credential (Invalid Requests)" tests are skipped
 #   REPORT_DIR                   Where JUnit reports are copied (default $TEST_REPORT_ABSOLUTE_DIR, set by the pipeline; else /results)
 set -uo pipefail
 
@@ -83,10 +84,14 @@ create_document() {
   fi
 }
 
-JEST_ARGS=()
-if [[ "${HARNESS_SKIP_NEGATIVE_TESTS:-false}" == "true" ]]; then
+# Signature verification is disabled in build, so the negative tests would redeem the offer and break the happy path
+# tests. Skip them there (the harness reads SKIP_NEGATIVE_TESTS).
+if [[ -z "${HARNESS_SKIP_NEGATIVE_TESTS:-}" ]]; then
+  if [[ "${TEST_ENVIRONMENT:-}" == "build" ]]; then HARNESS_SKIP_NEGATIVE_TESTS=true; else HARNESS_SKIP_NEGATIVE_TESTS=false; fi
+fi
+export SKIP_NEGATIVE_TESTS="$HARNESS_SKIP_NEGATIVE_TESTS"
+if [[ "$SKIP_NEGATIVE_TESTS" == "true" ]]; then
   log_info "Skipping 'Credential (Invalid Requests)' tests"
-  JEST_ARGS+=(--testNamePattern '^(?!.*Credential \(Invalid Requests\))')
 fi
 
 mkdir -p "$REPORT_DIR"
@@ -152,7 +157,7 @@ for entry in "${CREDENTIALS[@]}"; do
   fi
 
   rm -f results/report.xml
-  npm run test -- "${JEST_ARGS[@]}"
+  npm run test
   rc=$?
   stop_server
 

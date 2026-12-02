@@ -5,6 +5,7 @@ import {
   getCriUrl,
   getHasNotificationEndpoint,
   getSelfURL,
+  getSkipNegativeTests,
   getWalletSubjectId,
 } from "../src/config";
 import {
@@ -70,6 +71,10 @@ let CLIENT_ID: string;
 let SELF_URL: string;
 let CREDENTIAL_FORMAT: string;
 let CREDENTIAL_CONFIGURATION_ID: string;
+
+// The negative tests are skipped when SKIP_NEGATIVE_TESTS=true (e.g. when signature verification is disabled
+// in the environment under test, they would redeem the credential offer and break the happy path tests)
+const describeNegativeTests = getSkipNegativeTests() ? describe.skip : describe;
 
 describe("Credential Issuer Tests", () => {
   beforeAll(async () => {
@@ -225,7 +230,7 @@ describe("Credential Issuer Tests", () => {
     });
   });
 
-  describe("Credential (Invalid Requests)", () => {
+  describeNegativeTests("Credential (Invalid Requests)", () => {
     describe("when requesting a credential with invalid access token", () => {
       describe("when the access token and credential offer wallet subject IDs do not match", () => {
         it("should return 401 with invalid_token error", async () => {
