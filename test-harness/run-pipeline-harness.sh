@@ -6,11 +6,12 @@
 # For the mDL (mdoc) credential it: fetches a fresh credential offer from the deployed CRI, starts the harness
 # server, runs the harness test suite, then stops the server. Exits non-zero if any run fails.
 #
-# Environment variables:
-#   ENVIRONMENT                  Required unless CRI_URL and TEST_HARNESS_URL are both set: build | staging
-#   CRI_URL                      Override the CRI base URL (default derived from ENVIRONMENT)
-#   TEST_HARNESS_URL             Override the harness URL / authorisation server URL (default derived from ENVIRONMENT)
-#   CLIENT_ID                    Override the OIDC client ID (default read from SSM /wallet-doc-builder/Config/OIDC/Client/Id)
+# Configuration comes from the CRI stack outputs, which the pipeline passes in as CFN_<OutputName>:
+#   CFN_CredIssuerFriendlyUrl    CRI host (bare host or URL)             -> CRI_URL
+#   CFN_CredIssuerAuthServerUrl  Authorisation server URL                -> TEST_HARNESS_URL
+#   CFN_CredIssuerOidcClientId   OIDC client ID                          -> CLIENT_ID
+# Each can be overridden by setting CRI_URL / TEST_HARNESS_URL / CLIENT_ID directly (e.g. for local runs).
+# Other optional variables:
 #   WALLET_SUBJECT_ID            Wallet subject ID used for the credential offers
 #   HARNESS_SKIP_NEGATIVE_TESTS  'true' to skip the "Credential (Invalid Requests)" tests (see test-harness/README.md)
 #   REPORT_DIR                   Where JUnit reports are copied (default /results)
@@ -21,40 +22,26 @@ cd "$(dirname "$0")"
 log_info() { echo "[INFO] $1"; }
 log_error() { echo "[ERROR] $1" >&2; }
 
-ENVIRONMENT="${ENVIRONMENT:-}"
-CRI_URL="${CRI_URL:-}"
-TEST_HARNESS_URL="${TEST_HARNESS_URL:-}"
-CLIENT_ID="${CLIENT_ID:-}"
+CRI_URL="${CRI_URL:-${CFN_CredIssuerFriendlyUrl:-}}"
+TEST_HARNESS_URL="${TEST_HARNESS_URL:-${CFN_CredIssuerAuthServerUrl:-}}"
+CLIENT_ID="${CLIENT_ID:-${CFN_CredIssuerOidcClientId:-}}"
 WALLET_SUBJECT_ID="${WALLET_SUBJECT_ID:-urn:fdc:wallet.account.gov.uk:2024:DtPT8x-dp_73tnlY3KNTiCitziN9GEherD16bqxNt9i}"
 REPORT_DIR="${REPORT_DIR:-/results}"
 PORT="${PORT:-3001}"
 
-# Defaults taken from example-credential-issuer/deploy/template.yaml (SelfUrl / AuthServerUrl mappings)
-if [[ -z "$CRI_URL" || -z "$TEST_HARNESS_URL" ]]; then
-  case "$ENVIRONMENT" in
-    build)
-      CRI_URL="${CRI_URL:-https://example-credential-issuer.wallet-onboarding.build.account.gov.uk}"
-      TEST_HARNESS_URL="${TEST_HARNESS_URL:-https://sts-mock.wallet-onboarding.build.account.gov.uk}"
-      ;;
-    staging)
-      CRI_URL="${CRI_URL:-https://example-credential-issuer.wallet-onboarding.staging.account.gov.uk}"
-      TEST_HARNESS_URL="${TEST_HARNESS_URL:-https://token.staging.account.gov.uk}"
-      ;;
-    *)
-      log_error "ENVIRONMENT must be 'build' or 'staging' (got '${ENVIRONMENT}') unless CRI_URL and TEST_HARNESS_URL are set"
-      exit 1
-      ;;
-  esac
-fi
-
-if [[ -z "$CLIENT_ID" ]]; then
-  log_info "Reading client ID from SSM"
-  if ! CLIENT_ID=$(aws ssm get-parameter \
-    --name "/wallet-doc-builder/Config/OIDC/Client/Id" \
-    --query 'Parameter.Value' --output text --region eu-west-2); then
-    log_error "Could not read the client ID from SSM; set CLIENT_ID or grant ssm:GetParameter to the test role"
-    exit 1
+missing=0
+for pair in "CRI_URL:CFN_CredIssuerFriendlyUrl" "TEST_HARNESS_URL:CFN_CredIssuerAuthServerUrl" "CLIENT_ID:CFN_CredIssuerOidcClientId"; do
+  var="${pair%%:*}"
+  if [[ -z "${!var}" ]]; then
+    log_error "${var} is not set (expected from stack output via ${pair##*:})"
+    missing=1
   fi
+done
+[[ "$missing" -eq 0 ]] || exit 1
+
+# Accept the bare host (the CredIssuerFriendlyUrl stack output) as well as a full URL
+if [[ "$CRI_URL" != http://* && "$CRI_URL" != https://* ]]; then
+  CRI_URL="https://${CRI_URL}"
 fi
 
 # type|format|itemId (mDL entry from .github/workflows/example-credential-issuer-integration-tests.yml)
