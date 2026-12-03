@@ -1,8 +1,7 @@
 # Pipeline test container that runs ONLY the test harness against the deployed example credential issuer.
-# (Dockerfile.test in example-credential-issuer runs the CRI unit tests and is unchanged.)
 #
-# Build context: this directory.
-#   docker build -f Dockerfile.harness-test -t example-cri-harness-test .
+# Build context: this directory (test-harness).
+#   docker build -f Dockerfile.test -t example-cri-harness-test .
 #
 # The deploy pipeline's buildspec invokes /run-tests.sh and calls the AWS CLI, so both are provided.
 
@@ -16,7 +15,7 @@ RUN npm run build
 
 FROM --platform=linux/amd64 node:22.17.0-bookworm-slim
 
-# AWS CLI v2 (linux/amd64) for the buildspec and for reading the client ID from SSM; curl to fetch credential offers
+# AWS CLI v2 (linux/amd64) for the buildspec; curl to create documents and fetch credential offers
 RUN apt-get update \
     && apt-get install -y --no-install-recommends curl unzip ca-certificates \
     && curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o /tmp/awscliv2.zip \
@@ -30,11 +29,11 @@ COPY --from=builder /workspace/node_modules ./node_modules
 COPY --from=builder /workspace/dist ./dist
 COPY src ./src
 COPY test ./test
-COPY jest.config.ts tsconfig.json package.json .npmrc run-pipeline-harness.sh ./
+COPY jest.config.ts tsconfig.json package.json .npmrc run-pipeline-tests.sh ./
 
 # The buildspec invokes /run-tests.sh. (A symlink would break the script's cd to dirname "$0".)
-RUN printf '#!/bin/bash\nexec /app/run-pipeline-harness.sh "$@"\n' > /run-tests.sh \
-    && chmod 755 /run-tests.sh /app/run-pipeline-harness.sh \
+RUN printf '#!/bin/bash\nexec /app/run-pipeline-tests.sh "$@"\n' > /run-tests.sh \
+    && chmod 755 /run-tests.sh /app/run-pipeline-tests.sh \
     && mkdir -p /results /app/results \
     && chown -R node:node /app /results
 

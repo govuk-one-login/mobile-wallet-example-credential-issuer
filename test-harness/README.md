@@ -91,7 +91,7 @@ verification is enabled so the request is rejected early; with it disabled the r
 so the credential offer is redeemed and the happy path tests do not work.
 
 The flag sets the `SKIP_NEGATIVE_TESTS=true` environment variable in the harness container. The pipeline test container
-(`Dockerfile.harness-test`) sets it automatically when `TEST_ENVIRONMENT` is `build`.
+(`Dockerfile.test`, via `run-pipeline-tests.sh`) always sets it, as it only runs in the build environment.
 
 Use the following commands to run the tests against an Example Credential Issuer that is deployed in the Wallet Onboarding
 Products environment.
