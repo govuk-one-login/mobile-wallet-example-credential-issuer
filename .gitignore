@@ -3,3 +3,5 @@
 .idea/
 .vscode/
 .gradle/
+# Local working notes
+docs/pipeline-test-harness-context.md
