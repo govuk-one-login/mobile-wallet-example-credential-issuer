@@ -12,8 +12,8 @@ FROM --platform=linux/amd64 node:22.17.0-bookworm-slim
 
 # AWS CLI v2 (linux/amd64) for the buildspec; curl to create documents and fetch credential offers
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl unzip ca-certificates \
-    && curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o /tmp/awscliv2.zip \
+    && apt-get install -y --no-install-recommends ca-certificates curl unzip \
+    && curl --proto '=https' --tlsv1.2 -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o /tmp/awscliv2.zip \
     && unzip -q /tmp/awscliv2.zip -d /tmp \
     && /tmp/aws/install \
     && rm -rf /tmp/aws /tmp/awscliv2.zip /var/lib/apt/lists/* \
