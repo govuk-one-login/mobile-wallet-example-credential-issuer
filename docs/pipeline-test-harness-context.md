@@ -18,16 +18,18 @@ Constraints that still apply:
 
 | File | Purpose |
 |---|---|
-| `test-harness/Dockerfile.test` | Slim pipeline test image: Node 22.17.0 base, AWS CLI v2, curl. Copies only `run-pipeline-tests.sh`. Build context is `test-harness/`. Provides `/run-tests.sh`, which the pipeline buildspec calls. |
+| `test-harness/Dockerfile.test` | Pipeline test image: Node 22.17.0 base, AWS CLI v2, curl, `npm ci` (dev dependencies, so Jest runs in the container). Copies `jest.config.ts`, `tsconfig.json`, `test/helpers`, the two scripts and the output test. Build context is `test-harness/`. Provides `/run-tests.sh` (= `run-container-tests.sh`), which the pipeline buildspec calls. |
 | `test-harness/Dockerfile.test.dockerignore` | Keeps `node_modules`, `dist`, `results` and similar out of the build context. Unchanged. |
-| `test-harness/run-pipeline-tests.sh` | Pipeline entry point, exposed in the image as `/run-tests.sh` (the name `run-tests.sh` is already taken in `test-harness/`). It creates a test document, fetches a credential offer and logs it. It no longer starts the harness. |
+| `test-harness/run-container-tests.sh` | Container entry point, exposed in the image as `/run-tests.sh` (the name `run-tests.sh` is already taken in `test-harness/`). Runs `run-pipeline-tests.sh`, saves its output to `/tmp/run-pipeline-tests-output.log`, then runs the Jest test below against that file. Copies the JUnit report to `$TEST_REPORT_ABSOLUTE_DIR/report-credential-offer.xml`. |
+| `test-harness/run-pipeline-tests.sh` | Creates a test document, fetches a credential offer and logs it as `CREDENTIAL_OFFER_DEEP_LINK=<link>`. It no longer starts the harness. |
+| `test-harness/credential-offer-output.test.ts` | Jest test that runs **inside the container**. Reads the script output (`SCRIPT_OUTPUT_FILE`) and checks the offer is valid, using the harness's `isValidCredentialOffer`. |
 | `example-credential-issuer/deploy/template.yaml` | Three new outputs (below). Two of them are not used by the script at present. |
 | `test-harness/src/config.ts`, `src/config.test.ts`, `test/credential-issuer-tests.test.ts` | `SKIP_NEGATIVE_TESTS` flag and its unit tests. Unchanged, still in place for later. |
 | `test-harness/run-test-harness.sh`, `test-harness/README.md` | `--skip-negative-tests` option for local runs, and updated README. Unchanged. |
 
 ### How a pipeline run works now
 
-1. The pipeline's CodeBuild test project runs the image (`<TestImageRepositoryUri>:latest`) and calls `/run-tests.sh`.
+1. The pipeline's CodeBuild test project runs the image (`<TestImageRepositoryUri>:latest`) and calls `/run-tests.sh` (`run-container-tests.sh`), which runs `run-pipeline-tests.sh` (steps 3 to 6 below) and then the output test (step 7).
 2. Before that, the buildspec reads the outputs of the SAM stack (the example credential issuer stack) and exports each as `CFN_<OutputKey>`. It also sets `SAM_STACK_NAME` and `TEST_REPORT_ABSOLUTE_DIR`.
 3. `run-pipeline-tests.sh` reads:
 
@@ -39,7 +41,8 @@ Constraints that still apply:
    Each can be overridden by setting `CRI_URL` or `DOCUMENT_BUILDER_URL` directly. `WALLET_SUBJECT_ID` is optional.
 4. It creates a test document by calling `GET <document builder>/dvs/build-driving-licence` without following redirects. The 302 `Location` header contains `/dvs/view-credential-offer/<itemId>?type=org.iso.18013.5.1.mDL`, and the script extracts the itemId.
 5. It requests a credential offer: `GET <CRI_URL>/credential_offer?walletSubjectId=…&itemId=…&credentialType=org.iso.18013.5.1.mDL`. The issuer returns the wallet deep link as a JSON string, which the script unquotes and logs as `CREDENTIAL_OFFER_DEEP_LINK=<link>`.
-6. It exits non-zero if the required variables are missing, or the document step or the offer request fails. It writes no report files, so nothing is published to `$TEST_REPORT_ABSOLUTE_DIR`.
+6. The script exits non-zero if the required variables are missing, or the document step or the offer request fails. If it fails, `run-container-tests.sh` exits 1 and does not run the output test. It also exits 1 if the output test fails.
+7. `credential-offer-output.test.ts` runs in the container with `npx jest --testPathPatterns=credential-offer-output --coverage=false`. It extracts the `CREDENTIAL_OFFER_DEEP_LINK=` value from the saved output and checks it with `isValidCredentialOffer` (an `https` link with a `credential_offer` JSON parameter that matches the harness's schema). The JUnit report is copied to `$TEST_REPORT_ABSOLUTE_DIR/report-credential-offer.xml`, which the pipeline publishes.
 
 The offer is only printed to the CodeBuild log. It contains a pre-authorised code, which is acceptable for build but worth remembering. If something later needs the offer, decide how it is passed on (log, file in the published results, etc.).
 
@@ -55,10 +58,9 @@ git show 4d3b602:test-harness/Dockerfile.test
 Changes needed to put it back:
 
 1. **`test-harness/Dockerfile.test`**
-   - Restore the `builder` stage (`npm ci --ignore-scripts`, copy `tsconfig.json` and `src`, `npm run build`).
-   - In the final stage, copy `node_modules` and `dist` from the builder, then `src`, `test`, `jest.config.ts`, `tsconfig.json`, `package.json`, `.npmrc` and `run-pipeline-tests.sh`.
-   - Create `/app/results` (the harness writes `results/report.xml`) and keep `chown -R node:node /app /results`.
-   - Update the header comment and the `ENTRYPOINT` comment back to "runs the harness".
+   - The image already has `npm ci` (dev dependencies), `jest.config.ts`, `tsconfig.json`, `package.json`, `.npmrc`, `test/helpers` and `/app/results`.
+   - Add the harness build: copy `src` and the full `test` directory (not just `test/helpers`) and run `npm run build` (the old image built `dist` in a separate `builder` stage and copied `node_modules` and `dist` across; with dev dependencies already installed, building in the same stage is fine).
+   - Update the header comment and the `ENTRYPOINT` comment.
    - Keep Node at 22.17.0 (matches `.nvmrc`).
 2. **`test-harness/run-pipeline-tests.sh`** (restore from `4d3b602`, or re-add the following)
    - `cd "$(dirname "$0")"` at the top, so `npm run` works.
@@ -69,6 +71,7 @@ Changes needed to put it back:
    - Start the server with `npm run execute` in the background (log to `/tmp/test-harness-server-<format>.log`) and poll `http://localhost:$PORT/` for up to 30 seconds, failing if the process dies.
    - `rm -f results/report.xml`, run `npm run test`, stop the server (also in an `EXIT` trap), then copy `results/report.xml` to `$REPORT_DIR/report-<format>.xml`. Fail the script if the tests fail.
    - Update the header comment.
+   - Decide whether `run-container-tests.sh` (the `/run-tests.sh` entry point) should also run the harness. Either call the harness from `run-pipeline-tests.sh` as above, or add a step to the wrapper. Keep the JUnit reports from both test runs in `$TEST_REPORT_ABSOLUTE_DIR` under different names (the harness one was `report-mdoc.xml`, the output test one is `report-credential-offer.xml`), and note that both write `results/report.xml`, so copy the first before the second runs.
 3. **Pipeline / buildspec**: no change is expected. The buildspec already calls `/run-tests.sh`, exports `CFN_*` and publishes `results/**/*` from `$TEST_REPORT_ABSOLUTE_DIR`. Reports must go to `$TEST_REPORT_ABSOLUTE_DIR`, not `/results`, or they are not published.
 4. **`example-credential-issuer/deploy/template.yaml`**: no change needed. `CredIssuerAuthServerUrl` and `CredIssuerOidcClientId` were left in place for the harness. `CredIssuerCredentialStoreUrl` is used now. Output values must not contain spaces (the buildspec flattens them with awk).
 5. **Harness code**: no change needed. `SKIP_NEGATIVE_TESTS` is still supported by `test-harness/src/config.ts` and `test/credential-issuer-tests.test.ts`.
@@ -104,6 +107,7 @@ Changes needed to put it back:
 ## Verification done
 
 - Credential-offer-only version (4 December 2026): `bash -n` passes. Run against a local stub server (302 with itemId, then `/credential_offer`), it exits 0 and logs the unquoted deep link. With no variables set it exits 1 and lists both missing variables. The slimmed image builds on linux/amd64 and, run with no variables, exits 1 with the same errors.
+- In-container test: the image was built and run locally against a stub issuer and document builder (`docker run --add-host=host.docker.internal:host-gateway -e CFN_CredIssuerFriendlyUrl=… -e CFN_CredIssuerCredentialStoreUrl=… -e TEST_REPORT_ABSOLUTE_DIR=… <image>`). With a valid offer the container exits 0 and the report is written. With an invalid offer the test fails, the container exits 1 and the report is still written. `test:unit` does not include the output test (it only matches `test/helpers|src`), so CI does not run it. The test needs `/// <reference types="node" />` because `tsconfig.json` limits `types` to `jest` and the image does not copy `src`.
 - Earlier, with the harness (now removed from the script, details kept for reintegration): document creation was tested against a stub for a 302 with an itemId, a 302 without one, and a non-302. The harness server started, the tests ran and the JUnit report was copied. The skip flag was checked. Harness `build`, `lint`, `format:check` and the config unit tests passed.
 - `sam validate --lint` on the issuer template reports only `E3020` and `W3005` findings on `ExampleCredIssuerLowContainerTaskCountAlarm`, none on outputs. It was not checked whether those predate this work.
 - Nothing has run in the real pipeline or against a real build environment.
