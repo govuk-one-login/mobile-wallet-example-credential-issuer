@@ -827,3 +827,12 @@ Outputs:
       - !Sub
         - "${AWS::StackName}-${SelfUrl}"
         - SelfUrl: !FindInMap [EnvironmentVariables, !Ref Environment, SelfUrl]
+  CredIssuerAuthServerUrl:
+    Description: Authorisation server URL the credential issuer uses for this environment (used as the test harness URL)
+    Value: !FindInMap [EnvironmentVariables, !Ref Environment, AuthServerUrl]
+  CredIssuerCredentialStoreUrl:
+    Description: Host of the document store (document builder) the credential issuer reads documents from (used by the test harness to create a test document)
+    Value: !FindInMap [EnvironmentVariables, !Ref Environment, CredentialStoreUrl]
+  CredIssuerOidcClientId:
+    Description: OIDC client ID the credential issuer is configured with (used by the test harness)
+    Value: !Sub "{{resolve:ssm:/${DocumentBuilderStackName}/Config/OIDC/Client/Id}}"
