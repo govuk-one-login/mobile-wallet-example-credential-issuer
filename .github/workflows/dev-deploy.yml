@@ -26,6 +26,9 @@ jobs:
   # ----------------------------- example-credential-issuer (java-container)
   example-cri-deploy:
     name: Example CRI - Deploy to dev
+    # The deploy uploads template.zip, which triggers the pipeline. The pipeline's test stage pulls the test image
+    # (:latest), so the new test image must be pushed first.
+    needs: example-cri-test-container-push
     if: ${{ inputs.service == 'example-credential-issuer' }}
     permissions:
       id-token: write
