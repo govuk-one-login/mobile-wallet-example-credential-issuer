@@ -5,7 +5,6 @@ import {
   getCriUrl,
   getHasNotificationEndpoint,
   getSelfURL,
-  getSkipNegativeTests,
   getWalletSubjectId,
 } from "../src/config";
 import {
@@ -48,6 +47,7 @@ import {
   isMdoc,
   hasNotificationEndpoint,
 } from "./helpers/testConditions";
+import { getNegativeTestsDescribe } from "./helpers/describeNegativeTests/describeNegativeTests";
 import { isValidCredential as isValidJwtCredential } from "./helpers/credential/jwt/isValidCredential";
 import { isValidCredential as isValidMdocCredential } from "./helpers/credential/mdoc/isValidCredential";
 import {
@@ -74,7 +74,7 @@ let CREDENTIAL_CONFIGURATION_ID: string;
 
 // The negative tests are skipped when SKIP_NEGATIVE_TESTS=true (e.g. when signature verification is disabled
 // in the environment under test, they would redeem the credential offer and break the happy path tests)
-const describeNegativeTests = getSkipNegativeTests() ? describe.skip : describe;
+const describeNegativeTests = getNegativeTestsDescribe();
 
 describe("Credential Issuer Tests", () => {
   beforeAll(async () => {
