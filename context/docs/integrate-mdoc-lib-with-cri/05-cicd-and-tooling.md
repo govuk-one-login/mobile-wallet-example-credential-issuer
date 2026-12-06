@@ -1,6 +1,6 @@
 # 05 CI/CD and tooling
 
-Status: Draft (Task 5, revised after D16 and D17). Inputs: D5, D6, D9, D13, D15, D16, D17, `03-lambda-contract.md`, `12-local-library-install.md`.
+Status: Reviewed (Task 11, ready for sign-off). Written in Task 5, revised after D16 and D17. Inputs: D5, D6, D9, D13, D15, D16, D17, `03-lambda-contract.md`, `12-local-library-install.md`.
 Depends on checklist results: yes. GitHub secret values, the SonarCloud project, and what the infra pipeline outputs are covered in section 9 and in `06-infrastructure-and-deployment.md` (Task 6).
 
 Paths are relative to the CRI repo root (`/Users/schoubey/repositories/gds/mobile-wallet-example-credential-issuer`). The new service is `mdoc-issuer/` (D15). The reference service is `document-signing-certificate-issuer/` ("DSC" below). Test and code-quality tooling follows the mdoc builder library repo (`/Users/schoubey/repositories/gds/mobile-wallet-mdoc-builder`), not DSC: the Lambda uses Vitest instead of Jest (D16, accepted by the user as a deviation from DSC). Wherever this file says "mirror DSC", it means the CI/CD pipeline shape, not the test tooling.
@@ -328,7 +328,7 @@ Staging and integration need no GitHub secrets, because the build pipeline promo
 
 ## 10. Tests and gates this adds (summary)
 
-PR: conventional commits, format check, unit tests with coverage, Sonar quality gate, Checkov, no-local-library guard, (recommended) SAM validate and build on Node 26, and the Java CRI jobs when `mdoc-issuer/schema/**` changes. Push to main: the same analysis, then the deploy upload. After deployment: the dev smoke check (Task 8).
+PR: conventional commits, format check, unit tests with coverage, Sonar quality gate, Checkov, no-local-library guard, SAM validate and build on Node 26, and the Java CRI jobs when `mdoc-issuer/schema/**` changes. Push to main: the same analysis, then the deploy upload. After deployment: the dev smoke check (Task 8).
 
 ## 11. Decisions and open items from this task
 
@@ -348,6 +348,6 @@ Still open:
 | ID | Item | Recommendation | Owner | Blocks |
 |---|---|---|---|---|
 | OQ-5.5a | Trial-run `1.174.1` with `sam validate` and `sam build` for `nodejs26.x` before relying on it (not installed here). If it fails, use the newest version that passes | First step of the implementation outline | Implementer | Workflows |
-| OQ-5.6 | GitHub secret names and the SonarCloud project need creating, and `pr-checks-complete` needs checking in branch protection | Task 6 and checklist | Platform team | First deploy |
+| OQ-5.6 | GitHub secret names and the SonarCloud project need creating, and `pr-checks-complete` needs checking in branch protection | Checklist CL-G01 to CL-G03 | Platform team | First deploy |
 | OQ-5.7 | Full CI run on Node 26 (Vitest, eslint, setup-node `26`, the library which its own CI never runs on 26, Powertools, Ajv) | First step of the implementation outline | Implementer | Implementation phase 1 |
 | OQ-5.8 | Whether any Java test runs inside a container that cannot see `mdoc-issuer/schema/` (`Dockerfile.test`, integration tests) | Check when writing the Java contract test | Implementer | Java contract test |

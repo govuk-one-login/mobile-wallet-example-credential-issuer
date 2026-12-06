@@ -1,6 +1,6 @@
 # 02 Architecture
 
-Status: Draft (Task 8). Inputs: D1, D2, D3, D10, D11, D12, D14, D19, D20; `03-lambda-contract.md`; `04-cross-account-access.md`; `06-infrastructure-and-deployment.md`.
+Status: Reviewed (Task 11, ready for sign-off). Written in Task 8. Inputs: D1, D2, D3, D10, D11, D12, D14, D19, D20; `03-lambda-contract.md`; `04-cross-account-access.md`; `06-infrastructure-and-deployment.md`.
 Depends on checklist results: yes, for the rollout gates that rely on AWS facts (grants, endpoints, quotas). Those are in `09-aws-verification-checklist.md`.
 
 ## 1. Purpose and scope

@@ -1,6 +1,6 @@
 # 06 Infrastructure and deployment
 
-Status: Draft (Task 6, decisions applied: D19). Inputs: D1 to D19, `03-lambda-contract.md`, `05-cicd-and-tooling.md`.
+Status: Reviewed (Task 11, ready for sign-off). Written in Task 6, decisions applied: D19. Inputs: D1 to D19, `03-lambda-contract.md`, `05-cicd-and-tooling.md`.
 Depends on checklist results: yes. Every item in section 10 is unverified and goes into `09-aws-verification-checklist.md` (Task 9). Nothing here was checked in AWS.
 
 Repos: infra = `/Users/schoubey/repositories/gds/mobile-wallet-onboarding-products-infra` ("infra"), this repo = "CRI repo". The infra repo is not reachable by `grep_search`, so it was read with shell commands and `read_file`.
@@ -234,7 +234,7 @@ Rules: nothing depends on the Lambda existing at the time another stack is deplo
 3. Infra repo: add the dev and build entries (5.1, 5.2), plan and apply in the dev and build accounts (manual, by someone with access). Read the stack outputs (checklist command), then set the GitHub secrets and create the SonarCloud project (`05` section 9).
 4. CRI repo: merge the `mdoc-issuer/` project (the implementation phases in `11`). Push to main uploads to build, and the build pipeline deploys `wallet-mdoc-issuer` there. Deploy to dev with `dev-deploy.yml` (service `mdoc-issuer`).
 5. CRI repo: merge the CRI template change (7.2) with the flag `false` in every environment, so nothing changes at runtime. This deploys through the normal CRI pipeline chain.
-6. Verify in dev (smoke check, Task 8): flip the dev flag to `true` and deploy the CRI. Confirm a credential. Roll back by setting the flag to `false`.
+6. Verify in dev (smoke check, `07` section 8): flip the dev flag to `true` and deploy the CRI. Confirm a credential. Roll back by setting the flag to `false`.
 7. Staging: after the build pipeline has run at least once, read its promotion outputs, add the staging entry (5.3), apply. Then integration (5.4), after the staging pipeline stack exists and its promotion outputs can be read (chain, decided). The artifact then flows through promotion. Flip the flags per environment only after the Lambda exists in that account.
 8. Repeat the smoke check in build, staging and integration as each flag is enabled.
 

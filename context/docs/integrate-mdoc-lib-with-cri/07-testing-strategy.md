@@ -1,6 +1,6 @@
 # 07 Testing strategy
 
-Status: Draft (Task 8, decisions applied: D21). Inputs: D8, D14, D16, D17, D18, D19, D20, D21; `02-architecture.md`; `03-lambda-contract.md`; `05-cicd-and-tooling.md`; `12-local-library-install.md`.
+Status: Reviewed (Task 11, ready for sign-off). Written in Task 8, decisions applied: D21. Inputs: D8, D14, D16, D17, D18, D19, D20, D21; `02-architecture.md`; `03-lambda-contract.md`; `05-cicd-and-tooling.md`; `12-local-library-install.md`.
 Depends on checklist results: no for sections 1 to 7. Section 8 (deployed smoke checks) depends on the AWS checks in `09`.
 
 ## 1. Principles
@@ -24,8 +24,8 @@ Depends on checklist results: no for sections 1 to 7. Section 8 (deployed smoke 
 | L7 Bundle test (optional) | `mdoc-issuer/tests/bundle/` | esbuild plus Vitest | The esbuild bundle that SAM builds loads and handles a request (catches bundling-only problems) | PR checks if built |
 | L8 Structural equivalence with Java (optional, low priority, D8) | Shared fixtures plus one Java test and one Lambda test | JUnit 5, Vitest | The same document yields the same structure from both builders after normalisation | PR checks if built |
 | L9 Existing Java integration tests | `example-credential-issuer/integration-tests` | Docker Compose and the test harness | The CRI still works with the flag off. They do not cover `SIMPLE_MDOC` (section 6) | PR checks and push to main |
-| L11 Local run with the flag on | Developer machine | The local Lambda server (`npm run local`), local-kms, `./gradlew run` | The whole path CRI to Lambda to KMS works on a laptop, including the retry path with fault switches (section 7) | Manual, on demand |
 | L10 Deployed smoke checks | Dev, build, staging, integration | Manual, plus CloudTrail and logs | The real grants, endpoints, key and certificate work, and the wallet accepts the credential | Rollout (section 8) |
+| L11 Local run with the flag on | Developer machine | The local Lambda server (`npm run local`), local-kms, `./gradlew run` | The whole path CRI to Lambda to KMS works on a laptop, including the retry path with fault switches (section 7) | Manual, on demand |
 
 Most coverage sits in L1 to L5. L6 is fast and mechanical. L8 to L10 are few and targeted.
 

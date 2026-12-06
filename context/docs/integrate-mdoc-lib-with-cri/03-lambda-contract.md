@@ -1,9 +1,9 @@
 # 03 Lambda contract (CRI to mdoc issuer Lambda)
 
-Status: Draft (Task 4). Decisions used: D1, D2, D3, D7, D10, D11, D12. Facts from `08-investigations.md` sections 2 and 3.
+Status: Reviewed (Task 11, ready for sign-off). Written in Task 4. Decisions used: D1, D2, D3, D7, D10, D11, D12, D14, D15, D18, D20. Facts from `08-investigations.md` sections 2 and 3.
 Depends on checklist results: no. Open questions OQ-4.1 to OQ-4.7 were answered by the user and are recorded in section 10.
 
-A developer on either side should be able to code against this file alone. Names marked "working" are not fixed until Task 6.
+A developer on either side should be able to code against this file alone. Names marked "working" were approved in Task 6 (D19, D15); the final per-environment values are in `06` section 4.
 
 ## 1. Overview
 
@@ -336,7 +336,7 @@ Configuration (env vars, working names):
 | `MDOC_ISSUER_LAMBDA_FUNCTION_ARN` | Built in the CRI template from the fixed function name, region and account (D11, R6), for example `!Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:<function-name>` | none. Required when the flag is on, and startup fails if it is on and this is missing |
 
 Invocation:
-- `LambdaClient` with the settings in section 7. `FunctionName` is the ARN. The ECS task role needs `lambda:InvokeFunction` on that ARN only (D2, Task 7).
+- `LambdaClient` with the settings in section 7. `FunctionName` is the ARN. The ECS task role needs `lambda:InvokeFunction` on that ARN only (D2, `04` 5.3).
 - After `invoke`: if the result has `functionError()` set, treat it as a failure (the payload then contains `errorType` and `errorMessage`, for example `Task timed out after N seconds`). Otherwise parse the payload as the response in 5.1.
 - Use the credential string as today. The rest of `CredentialService` (saving the stored credential, response) is unchanged.
 - The status list index is allocated before the call, so any failure wastes one index (accepted, 08 section 2.5).
@@ -359,7 +359,7 @@ Failure mapping: every failure after the retry rule becomes `MdocException` (alr
 | CRI total timeout (`apiCallTimeout`) | 16 s | Two attempts of 7 s plus the retry delay |
 | CRI SDK built-in retries | Disabled (`doNotRetry`) | The one retry in 7.2 is explicit, so the count is exact |
 | Retry delay | 250 ms plus up to 100 ms random jitter | Short, because the request path is interactive |
-| Reserved concurrency | Not decided here. Task 6 and the checklist (account quota) | The ECS service size and issuance rate set the need |
+| Reserved concurrency | 10 in every environment (D19), subject to the account quota check (CL-L02) | The CRI runs one ECS task, so the load is low (`02` section 5) |
 | Worst-case added latency in the CRI | about 14.4 s (7 + 0.35 + 7) when both attempts time out, plus the status list call (up to the 5 s `httpClient` timeout) | Both are within the ALB idle timeout of 60 s (`deploy/template.yaml`). The wallet's own client timeout is out of scope (OQ-4.5, ignored by the user) |
 
 The cold start of a 500 KB esbuild bundle is expected to be under a second, but that is an estimate and was not measured. The user decided no dedicated measurement task is needed (OQ-4.4). The values above stand as the starting configuration and can be changed in the template later.

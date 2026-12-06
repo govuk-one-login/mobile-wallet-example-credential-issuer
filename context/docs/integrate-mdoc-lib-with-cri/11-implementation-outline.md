@@ -1,6 +1,6 @@
 # 11 Implementation outline
 
-Status: Draft (Task 10). This is the dependency-ordered outline from which a later implementation plan is written. It is not that plan. It contains no code.
+Status: Reviewed (Task 11, ready for sign-off). Written in Task 10. This is the dependency-ordered outline from which a later implementation plan is written. It is not that plan. It contains no code.
 Depends on checklist results: yes. Each step lists the checklist items and register rows (`10`) that block it.
 
 Rules that apply to every step (from the project conventions and this plan):

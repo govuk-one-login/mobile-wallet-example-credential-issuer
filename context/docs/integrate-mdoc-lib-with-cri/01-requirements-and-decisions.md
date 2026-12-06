@@ -1,7 +1,7 @@
 # 01 Requirements and decisions
 
-Status: Draft (Task 1). Decisions are fixed inputs. Task 2 onwards validates them against the code. If an investigation contradicts one, it is marked "needs decision" here and in `10-risks-and-open-questions.md`. It is never changed silently.
-Depends on checklist results: none yet. Several decisions rest on unverified facts (see "Validation status").
+Status: Reviewed (Task 11). Decisions D1 to D12 were fixed inputs, validated against the repositories in Tasks 2 to 8. D13 to D21 were taken by the user during the design. If an investigation contradicts a decision it is marked "needs decision" here and in `10-risks-and-open-questions.md`. It is never changed silently.
+Depends on checklist results: yes. Several decisions rest on facts that only AWS can confirm (see "Validation status" and `09-aws-verification-checklist.md`).
 
 ## 1. Purpose
 
@@ -42,12 +42,12 @@ Each decision has a reason. "Validation" says whether it has been checked agains
 
 | ID | Decision | Reason | Validation |
 |----|----------|--------|------------|
-| D1 | `SIMPLE_MDOC` only, behind one boolean flag (e.g. `MDOC_ISSUER_LAMBDA_ENABLED`). The Java builder remains the off-state. | Smallest slice that proves the integration. Lets the CRI roll back by configuration. MDL needs library features not yet matched (see D7 and the earlier context file). | Pending Task 2 and 8 |
-| D2 | CRI calls the Lambda directly with the AWS SDK `LambdaClient`. `WalletBEECSTaskRole` gets `lambda:InvokeFunction`. No API Gateway. | Service-to-service call inside AWS. Avoids an extra hop, auth layer and public endpoint. | Pending Task 6, 7 (IAM on task role) |
-| D3 | The Lambda signs with KMS (`kms:Sign` only): SHA-256 of the toBeSigned bytes, KMS Sign with `MessageType.DIGEST` and `ECDSA_SHA_256`, DER converted to 64-byte r\|\|s. Java reads the certificate via `CertificateProvider` and sends it. The Lambda has no S3 access. | Matches how Java signs today. DIGEST avoids the 4096-byte limit of RAW, which the MSO can exceed. Least privilege: no bucket access. | Java side pending Task 2 |
-| D4 | Fixed Lambda `RoleName` per environment. The build-account doc-sign key policy allows it via an `aws:PrincipalArn` condition with the dev and staging account roots as principals. The `doc-sign-cert` stack in build needs one redeploy. This differs from the existing pattern that hardcodes ECS task role ARNs with random suffixes. | A fixed name is predictable, so the key policy needs no per-deploy suffix. Avoids a deployment ordering dependency on role creation. | Pending Task 6, 7 (named IAM, permissions boundary) |
+| D1 | `SIMPLE_MDOC` only, behind one boolean flag (e.g. `MDOC_ISSUER_LAMBDA_ENABLED`). The Java builder remains the off-state. | Smallest slice that proves the integration. Lets the CRI roll back by configuration. MDL needs library features not yet matched (see D7 and the earlier context file). | Validated in Tasks 2 and 8 (call path in `08` 2.1, flag design in `02` 4) |
+| D2 | CRI calls the Lambda directly with the AWS SDK `LambdaClient`. `WalletBEECSTaskRole` gets `lambda:InvokeFunction`. No API Gateway. | Service-to-service call inside AWS. Avoids an extra hop, auth layer and public endpoint. | Validated in Tasks 6 and 7 (statement in `04` 5.3). Live IAM and endpoints unverified (CL-K13, CL-N01) |
+| D3 | The Lambda signs with KMS (`kms:Sign` only): SHA-256 of the toBeSigned bytes, KMS Sign with `MessageType.DIGEST` and `ECDSA_SHA_256`, DER converted to 64-byte r\|\|s. Java reads the certificate via `CertificateProvider` and sends it. The Lambda has no S3 access. | Matches how Java signs today. DIGEST avoids the 4096-byte limit of RAW, which the MSO can exceed. Least privilege: no bucket access. | Validated in Task 2 (`COSESigner` hashes with SHA-256, signs `DIGEST`, converts DER to P1363, `08` 2.3 E23). KMS grants unverified (CL-K11, CL-K12) |
+| D4 | Fixed Lambda `RoleName` per environment. The build-account doc-sign key policy allows it via an `aws:PrincipalArn` condition with the dev and staging account roots as principals. The `doc-sign-cert` stack in build needs one redeploy. This differs from the existing pattern that hardcodes ECS task role ARNs with random suffixes. | A fixed name is predictable, so the key policy needs no per-deploy suffix. Avoids a deployment ordering dependency on role creation. | Kept (D19). Feasibility unverified: pipeline capability and boundary (CL-P01, CL-P02, CL-P04). Fallback in `06` 7.1 if they fail (`10` R-01) |
 | D5 | New SAM project directory in this repo. New pipeline `wallet-mdoc-issuer-pipeline`. Entries in dev, build, staging and integration `sam-pipelines.tfvars`. Dev doesn't promote. Build promotes to staging and integration. Staging `allowed_services` needs `Lambda` added. | Follows the existing service layout and promotion model. | Checked in Task 6 against the tfvars. Promotion topology decided as the chain build to staging to integration, as the CRI (`06` I1, D19). The pipeline name became `wallet-mdoc-issuer-pipeline` (D15) |
-| D6 | Runtime `nodejs26.x`, arm64, following the `document-signing-certificate-issuer` layout (esbuild, VPC config, code signing, permissions boundary). Dynatrace layer excluded. | Consistency with the existing Node Lambda. The library requires Node >=22. | Support of `nodejs26.x` in tooling and region unverified (risk 4) |
+| D6 | Runtime `nodejs26.x`, arm64, following the `document-signing-certificate-issuer` layout (esbuild, VPC config, code signing, permissions boundary). Dynatrace layer excluded. | Consistency with the existing Node Lambda. The library requires Node >=22. | Tooling checked in Task 5: SAM CLI needs 1.173.0 or later, 1.174.1 chosen (D17). Region availability and the Node 26 toolchain unverified (`10` R-04, R-14) |
 | D7 | Accepted deviations from Java output: Latin-1 only strings (1 to 150 chars), `keyAuthorizations` omitted from `deviceKeyInfo` (Java will remove it separately), stricter validity validation (`validUntil` must be in the future). | These are library behaviours. Java's `keyAuthorizations` removal was reverted on 2026-11-12 and is not currently in flight. | Validated in Tasks 2 and 3. The `keyAuthorizations` item does not hold for the pinned library `0.2.0`, which still emits it (D18). Latin-1 and validity items hold |
 | D8 | A structural equivalence test against the Java output is a NICE-TO-HAVE, LOWER PRIORITY item. It is not a gate before the dev rollout and does not block any phase. It replaces the original byte-comparison gate (user decisions after Task 2). If built, it is a long-lived contract test: shared fixtures, a Java test and a Lambda test both checking a committed normalised expected form, and it decodes outputs, unwraps tag 24 items and the MSO, normalises known differences, and verifies digests and the signature. Byte-level matching is dropped. | Task 2 showed exact byte equality is impossible (MSO key order, digest IDs, namespace and digest order, randomised signatures). Structural matching proves the same claims, but the user ranked it below the core integration. | Decided (user). Outline in `08-investigations.md` 2.6. Full design in Task 8 as an optional section. Without it, equivalence rests on the library's own tests, the dev smoke check and manual review of the 2.3 table |
 | D9 | During development the library is installed from the local checkout, with a guard preventing local references reaching main (Task 3A). Pipeline deployments use the published, pinned npm version. | Library changes can be tried without publishing, library PRs or pipeline runs. Pipelines cannot see a laptop path. | Design in Task 3A |
@@ -66,11 +66,14 @@ Each decision has a reason. "Validation" says whether it has been checked agains
 
 ## 5. Validation status
 
-Unverified facts the decisions depend on (details go to the checklist and risk register):
-- `nodejs26.x` availability and tooling support (D6).
-- Whether the pipeline permits named IAM resources and the permissions boundary allows a fixed role name (D4).
-- Lambda and KMS VPC endpoints in build, staging and integration. Only dev is known (`lambda_api_enabled` and `kms_api_enabled` both "Yes").
-- `terraform/stacks/sam-pipelines` has not been read.
+Checked in the repositories (Tasks 2 to 8): the Java call path and encodings (`08` 2), the library interface and its published 0.2.0 behaviour (`08` 3), CI/CD and the Node 26 tooling (`05`), the infra repo and deployment mechanics (`06`), cross-account grants (`04`), the failure model and tests (`02`, `07`).
+
+Unverified facts the decisions still depend on (all in the checklist and the register, `09` and `10`):
+- `nodejs26.x` availability in `eu-west-2` and the Node 26 toolchain (D6; R-04, R-14).
+- Whether the pipeline permits named IAM resources and the permissions boundary allows a fixed role name (D4; R-01).
+- Whether cross-account `kms:Sign` is allowed by the organisation policies, boundary and endpoint policies in dev and staging (D3, D4; R-03).
+- Lambda and KMS interface endpoints in all four accounts (the shared `terraform.tfvars` enables them; live state unchecked; R-05).
+- The content of the private pipeline template and the platform audit hooks (R-01, R-09). They can be read from a deployed account (CL-P02, CL-A01).
 
 ## 6. Glossary
 

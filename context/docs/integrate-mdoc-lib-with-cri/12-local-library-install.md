@@ -1,7 +1,7 @@
 # 12 Local library install (development workflow, guardrails, cutover)
 
-Status: Draft (Task 3A). Decision D9 is the input. Findings marked "tested" were run in a throwaway directory outside any repo (deleted afterwards) with Node 22.23.2, npm 10.9.8 and esbuild 0.28.2 (the version in `document-signing-certificate-issuer`). Findings marked "not tested" were read from config only.
-Depends on checklist results: yes, for the manual dev deploy rules in section 5a (code signing, deploy permissions and which stack to target; checklist items to be written in Task 9).
+Status: Reviewed (Task 11, ready for sign-off). Written in Task 3A. Decision D9 is the input. Findings marked "tested" were run in a throwaway directory outside any repo (deleted afterwards) with Node 22.23.2, npm 10.9.8 and esbuild 0.28.2 (the version in `document-signing-certificate-issuer`). Findings marked "not tested" were read from config only.
+Depends on checklist results: yes, for the manual dev deploy rules in section 5a (code signing, deploy permissions and which stack to target; checklist items CL-M01 to CL-M04 in `09`).
 
 The Lambda is named `mdoc-issuer` (user decision D15). Its directory is `mdoc-issuer/` and this document still writes `<lambda-dir>` for it.
 
@@ -132,15 +132,15 @@ D13 (decided by the user): a manual `sam deploy` of a locally built Lambda to th
 
 The user allows deploying a locally built Lambda to dev by hand. Because that code can contain unpublished library changes and bypasses the pipeline, these rules apply:
 
-0. A CI route also exists: `.github/workflows/dev-deploy.yml` (`workflow_dispatch`, input `service` and `gitRef`) builds any branch or SHA in GitHub Actions and uploads it to the dev pipeline. It uses the lockfile, so it always has the published library pin and cannot carry a local library. Use it when the change does not need a local library (`05-cicd-and-tooling.md` C8, section 6.3).
+Note on the CI route first: `.github/workflows/dev-deploy.yml` also exists. It is a `workflow_dispatch` workflow (inputs `service` and `gitRef`) that builds any branch or SHA in GitHub Actions and uploads it to the dev pipeline. It uses the lockfile, so it always has the published library pin and cannot carry a local library. Use it when the change does not need a local library (`05-cicd-and-tooling.md` C8, section 6.3).
 1. Dev account only. Never build, staging or integration. Those only receive what the pipeline builds from main.
 2. Two ways to do it, in order of preference:
    - Personal stack (preferred): `sam deploy --stack-name <your-initials>-mdoc-issuer-dev` with a different function name and role name from the fixed ones in D4 and D11. It cannot disturb the pipeline-owned stack, and the CRI keeps calling the fixed function. To try it from the CRI, point the dev CRI's function ARN configuration at the personal function for the duration of the test, which is a manual change to a dev environment variable and must be put back.
    - The pipeline-owned stack (allowed, with care): deploying over the fixed function replaces the pipeline's version. The next pipeline run overwrites it, which is also the revert. Do this only when the test needs the fixed function name, and tell the team, because other dev users of the CRI will hit your build.
 3. Record what was deployed. Before deploying run `lib:info` (section 6) and keep the output with the deploy note. Tag the function with the library commit if a tag mechanism is available (to be settled in the implementation phase).
 4. Never commit while local references are in place, and run the guard script (section 5) before every commit, as for all work.
-5. Set the CRI flag `MDOC_ISSUER_LAMBDA_ENABLED` for dev only, per the rollout plan (Task 8), and switch it back when the test is finished.
-6. Before a manual deploy is relied on, check these (to go into `09-aws-verification-checklist.md` in Task 9, none verified):
+5. Set the CRI flag `MDOC_ISSUER_LAMBDA_ENABLED` for dev only, per the rollout plan (`02` section 8), and switch it back when the test is finished.
+6. Before a manual deploy is relied on, check these (CL-M01 to CL-M04 in `09-aws-verification-checklist.md`, none verified):
    - Does the dev account's Lambda code signing config (copied from `document-signing-certificate-issuer`, D6) reject an unsigned artifact from a laptop? If it enforces signing, a manual deploy needs a signing profile or a different route, and this decision's practical value changes.
    - Which IAM role or permission set allows a developer to run `cloudformation` and `lambda` deploy actions in dev, and does the permissions boundary or an SCP block creating the fixed-name role (D4) from outside the pipeline?
    - Does the pipeline stack use a stack policy or termination protection that blocks a manual update?
@@ -201,7 +201,7 @@ When a library change is needed in a deployed environment:
    Then check `git diff` shows only the library line, its entry and its dependency lines in the lockfile, and that the `resolved` URL is `https://registry.npmjs.org/...`. Run `npm run lib:reset` (which is `npm ci`) to prove the lockfile installs cleanly.
 4. Run the Lambda's full test suite against the pinned version, plus the structural equivalence test if it has been built (D8). Record the pinned version in the PR description.
 5. Run the guard script (section 5) locally. Open the PR. CI repeats it.
-6. After the dev deployment, repeat the dev smoke check from the testing strategy (Task 8).
+6. After the dev deployment, repeat the dev smoke check from the testing strategy (`07` section 8).
 
 If the library change should be tried first in a deployed environment: publish the library (even as a pre-release tag if the library process allows it, to be confirmed with its maintainers, not checked), pin it exactly, and go through the PR path above. There is no shortcut that bypasses main.
 

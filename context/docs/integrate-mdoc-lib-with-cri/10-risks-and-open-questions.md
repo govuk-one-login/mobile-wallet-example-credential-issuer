@@ -1,6 +1,6 @@
 # 10 Risks and open questions
 
-Status: Draft (Task 10). Every unresolved item in the design is listed here with an owner, what it blocks, and how it is closed. Items answered by the user are in the decision register (`01-requirements-and-decisions.md`, D1 to D21) and are not repeated except where a check can still change them.
+Status: Reviewed (Task 11, ready for sign-off). Written in Task 10. Every unresolved item in the design is listed here with an owner, what it blocks, and how it is closed. Items answered by the user are in the decision register (`01-requirements-and-decisions.md`, D1 to D21) and are not repeated except where a check can still change them.
 Depends on checklist results: yes. Most rows close when the matching checklist items in `09-aws-verification-checklist.md` have results.
 
 Owners: **User** (the person who owns the design decisions), **Implementer** (whoever builds the phase in `11`), **Platform** (the team that owns the infra repo, the pipelines and the shared AWS accounts), **Library** (maintainers of the mdoc builder library). "Blocks" names the step in `11-implementation-outline.md`.

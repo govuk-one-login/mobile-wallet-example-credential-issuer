@@ -1,6 +1,6 @@
 # 08 Investigations (findings log)
 
-Status: Draft. Task 2 section complete. Sections for Tasks 3, 5 and 6 are placeholders.
+Status: Reviewed (Task 11, ready for sign-off). Findings log for Tasks 2, 3, 5, 6, 7 and 8, plus the re-runs after D16.
 Depends on checklist results: no (repo-only findings).
 
 Java paths below are relative to `example-credential-issuer/src/main/java/uk/gov/di/mobile/wallet/cri/`. Library paths are relative to `/Users/schoubey/repositories/gds/mobile-wallet-mdoc-builder/src/`. Library findings here are limited to what was needed to compare encodings. Task 3 will cover the library in full.

@@ -1,6 +1,6 @@
 # 04 Cross-account access
 
-Status: Draft (Task 7). Inputs: D2, D3, D4, D10, D11, D19; `03-lambda-contract.md`; `06-infrastructure-and-deployment.md`.
+Status: Reviewed (Task 11, ready for sign-off). Written in Task 7. Inputs: D2, D3, D4, D10, D11, D19; `03-lambda-contract.md`; `06-infrastructure-and-deployment.md`.
 Depends on checklist results: yes. Nothing here was checked in AWS. The items to check are in section 9 and feed `09-aws-verification-checklist.md`.
 
 A reader should be able to rebuild every grant and the deploy order from this file without opening a template.
@@ -158,7 +158,7 @@ The general order is in `06` section 9. For the access grants specifically:
 1. Merge and deploy the key policy statement (5.1) in build, before any Lambda exists. It can be deployed ahead of the Lambda role because it uses account roots and a condition (4.2).
 2. Deploy the Lambda in an account (pipeline, or `dev-deploy.yml` for dev). The role and its `kms:Sign` statement (5.2) come with it.
 3. Deploy the CRI template (5.3) with the flag off. The invoke grant exists, but nothing calls the Lambda.
-4. Smoke check in that account with the flag on (Task 8). If it fails with `SIGNING_ACCESS_DENIED`, use the symptom table (section 8).
+4. Smoke check in that account with the flag on (`07` section 8). If it fails with `SIGNING_ACCESS_DENIED`, use the symptom table (section 8).
 5. Integration needs steps 2 to 4 only, since the key policy there is same-account (A4).
 
 If steps are done in another order nothing breaks while the flag is off: the new statement is inert without the role, and the role is inert without callers. The one hard rule is that the key policy statement must be in place before the flag is turned on in dev or staging.
@@ -236,7 +236,7 @@ Other visibility: Dynatrace dashboards for the example CRI (API Gateway request,
 
 - There is no existing KMS or signing alarm to extend, and none is added: the user decided the Lambda needs no alarms (OQ-7.3, D20). The existing alarm pattern, its disabled actions and the `ImportValue` dependency on the alarms stack are recorded above for information only and are not used.
 - Dynatrace is out of scope for the Lambda (requirement 8), so no dashboard or Dynatrace alarm is designed.
-- Failures stay visible through the Lambda's own logs (error code, field paths, KMS error name), the CRI's `CredentialServiceException` logs, CloudTrail in the key account, and the smoke check at rollout (Task 8). Nothing notifies anyone automatically.
+- Failures stay visible through the Lambda's own logs (error code, field paths, KMS error name), the CRI's `CredentialServiceException` logs, CloudTrail in the key account, and the smoke checks at rollout (`07` section 8). Nothing notifies anyone automatically.
 
 Unknowns kept for the checklist: U-A1 what the audit hooks check and whether `mdoc-issuer` must satisfy something extra (for example required tags, log retention, tracing); U-A2 is no longer needed (no alarms); U-A3 whether account-level CloudTrail data events for KMS are on and who watches them.
 
