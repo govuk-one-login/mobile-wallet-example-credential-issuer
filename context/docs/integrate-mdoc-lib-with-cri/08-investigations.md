@@ -244,4 +244,7 @@ Re-run on request, comparing the library's setup against DSC. Results are in `05
 
 ## Task 6: Infra repo and deployment mechanics
 
-Not started.
+Findings are in `06-infrastructure-and-deployment.md` (I1 to I12 in section 3, unknowns U1 to U12 in section 10). Evidence read: `terraform/stacks/sam-pipelines` (`main.tf`, `variables.tf`, `locals.tf`, `data.tf`, `outputs.tf`, `default.auto.tfvars`, `README.md`), the four `env/<env>/sam-pipelines.tfvars`, `terraform/stacks/base-stacks/terraform.tfvars` and `variables.tf`, the env base-stack tfvars, the CRI `deploy/template.yaml` (mappings, security groups, task role, key policy) and the DSC `template.yaml` (key and bucket policies). Not readable: the pipeline CloudFormation template (private S3 bucket, 403), and anything in a live account.
+
+Main results: the two promotion patterns found in the tfvars (D5 is ambiguous); no existing template in the CRI repo uses a fixed IAM role name; the Lambda and KMS interface endpoints are enabled by one shared `terraform.tfvars` for all environments (repo only); Terraform is applied by hand, not by CI; the doc-sign key policy lists the dev and staging ECS task roles by full ARN, so the Lambda grant needs a new statement in the build account; the Lambda must also be allowed in `staging`, which the DSC template's `Environment` parameter does not allow.
+
