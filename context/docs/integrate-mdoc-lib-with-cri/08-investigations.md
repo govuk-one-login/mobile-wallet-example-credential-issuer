@@ -179,7 +179,7 @@ Behaviour:
 
 ### 3.4 Mapping: SimpleDocument JSON to MdocBuilderInput
 
-Request field names in the left column other than the SimpleDocument fields (`docType`, `deviceKey`, `signingCertificate`, `credentialTtlSeconds`, `statusList`, `keyArn`, `schemaVersion`) are provisional. Task 4 fixes them in `03-lambda-contract.md`.
+Request field names in the left column other than the SimpleDocument fields (`docType`, `deviceKey`, `signingCertificate`, `credentialTtlSeconds`, `statusList`, `keyArn`, `schemaVersion`) are provisional. Task 4 fixed them in `03-lambda-contract.md` as: `context.docType`, `context.deviceKey`, `context.signingCertificate`, `context.signingKeyArn` (was `keyArn`), `context.statusList.{idx,uri}`, `context.credentialTtlSeconds`, and the document under `document`.
 
 Constants: `documentType` = `uk.gov.account.wallet-onboarding.example-credential-issuer.simplemdoc.1` (from the request `docType`; 76 characters, within 128). ISO namespace = `org.iso.18013.5.1`. SIMPLE_MDOC namespace = `uk.gov.account.wallet-onboarding.example-credential-issuer.simplemdoc.1`.
 

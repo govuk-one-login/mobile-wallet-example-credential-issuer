@@ -55,6 +55,7 @@ Each decision has a reason. "Validation" says whether it has been checked agains
 | D11 | CRI-to-Lambda identity is a fixed function name per environment. The CRI template constructs the ARN. No Export/ImportValue. (From R6.) | Avoids coupling stack deploy order between two pipelines. | Invariant checked in Task 6 |
 | D12 | Contract carries a `schemaVersion`. The Lambda owns all mdoc mapping (namespaces, FullDate tagging, byte decoding). (From R5.) | Keeps Java thin and the mdoc logic in one place. | Design in Task 4 |
 | D13 | A manual `sam deploy` of a locally built Lambda to the dev account is allowed, with the rules in `12-local-library-install.md` 5a. It is never allowed for build, staging or integration. | The user wants to try local library changes in a real dev environment without a library release or a pipeline run. | Decided (user, closes OQ-12.1). Feasibility (code signing, deploy permissions, pipeline-owned stack) unverified, goes to the AWS checklist |
+| D14 | Contract choices from Task 4: `credentialTtlSeconds` 1 to 315,360,000; no signing key ARN allowlist in the Lambda (IAM only); post-sign signature verification is nice to have and low priority; no dedicated latency measurement task; the wallet's client timeout is ignored; the retry rule is throttling and timeouts only (no retry of Lambda 5xx); contract field and variable names as in `03-lambda-contract.md`. | Keeps the first implementation small and in line with R7. | Decided (user). Details in `03-lambda-contract.md` section 10 |
 
 ## 5. Validation status
 

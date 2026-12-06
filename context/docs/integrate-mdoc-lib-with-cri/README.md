@@ -30,7 +30,7 @@ Rules for any agent working from this folder:
 | README.md | 1 | Draft | No |
 | 01-requirements-and-decisions.md | 1 | Draft | Yes (validation status section) |
 | 02-architecture.md | 8 | Not started | Yes |
-| 03-lambda-contract.md | 4 | Not started | No |
+| 03-lambda-contract.md | 4 | Draft | No |
 | 04-cross-account-access.md | 7 | Not started | Yes |
 | 05-cicd-and-tooling.md | 5 | Not started | Yes (Node 26 tooling) |
 | 06-infrastructure-and-deployment.md | 6 | Not started | Yes |
