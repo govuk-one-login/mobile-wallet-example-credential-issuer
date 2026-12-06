@@ -1,0 +1,98 @@
+# 01 Requirements and decisions
+
+Status: Draft (Task 1). Decisions are fixed inputs. Task 2 onwards validates them against the code. If an investigation contradicts one, it is marked "needs decision" here and in `10-risks-and-open-questions.md`. It is never changed silently.
+Depends on checklist results: none yet. Several decisions rest on unverified facts (see "Validation status").
+
+## 1. Purpose
+
+Build a Node.js Lambda that wraps `@govuk-one-login/mobile-wallet-mdoc-builder` and builds `SIMPLE_MDOC` credentials for the Java example credential issuer (CRI, `example-credential-issuer`). The CRI calls the Lambda instead of building the mdoc in Java. This folder is the solution design only. No Lambda, Java or infrastructure code is written as part of it.
+
+## 2. Scope and non-scope
+
+In scope:
+- `SIMPLE_MDOC` credentials, behind one boolean feature flag. The Java builder is the off-state.
+- A new SAM project in this repo, a new pipeline `wallet-mdoc-builder-pipeline`, rollout dev first, then build, staging and integration.
+- Cross-account KMS signing access, CI/CD and tooling, testing strategy, failure model.
+- A way to develop against a local checkout of the mdoc builder library (see `12-local-library-install.md`).
+
+Out of scope:
+- `MOBILE_DRIVING_LICENCE`. It stays on the Java builder. The `age_over_x` and address-join logic in the earlier context file applies only to it.
+- The Dynatrace layer. It is skipped and not designed.
+- Any automatic fallback from the Lambda to the Java builder at runtime.
+- Writing Lambda, Java or infra code. Changes to other repos.
+
+## 3. Requirements (from the interview)
+
+| ID | Requirement |
+|----|-------------|
+| R1 | Design quality bar: implementation-ready. Decisions with reasons, exact interfaces (request/response schema, env vars, IAM statements, key-policy changes, tfvars entries, CI/CD and tooling), every unknown resolved or recorded as an owned open question, and a dependency-ordered outline of later phases. |
+| R2 | Investigation is repo-only. Anything needing a live AWS account becomes an item in `09-aws-verification-checklist.md` with the exact command and expected result. The agent runs no AWS commands. |
+| R3 | Existing decisions are validated against the code, never silently changed. |
+| R4 | CI/CD and tooling mirror `document-signing-certificate-issuer` exactly: PR-check and push-to-main workflows, the `quality-gate.manifest.json` entry, `sonar-project.properties`, `dependabot.yml`, CODEOWNERS, `.pre-commit-config.yaml`, `cog.toml`, conventional-commit scopes. Every file to add or change is documented. |
+| R5 | Contract: Java sends the raw SimpleDocument JSON (snake_case, dd-MM-yyyy dates, base64 portrait) plus build context and a `schemaVersion` field. Context is docType, device public key (base64 SPKI), signing certificate (base64 DER), KMS key ARN, status list index and URI, `credentialTtlSeconds`. The Lambda owns all mdoc mapping. The design says where the schema lives and how a version mismatch fails. |
+| R6 | CRI-to-Lambda identity: a fixed, documented function name per environment. The CRI template builds the ARN from name, region and account. No cross-stack Export/ImportValue. "The names agree in both templates" is an invariant to check. |
+| R7 | Failure handling: no fallback to the Java builder. One bounded retry on throttling or timeouts only, then fail with `CredentialServiceException`. Validation errors never retry. Explicit timeout and retry values are stated. |
+| R8 | Out of scope: Dynatrace layer, `MOBILE_DRIVING_LICENCE`. |
+| R9 | During development the Lambda installs the library from the local checkout, not npm. Guardrails keep this out of main. Cutover to the published package is designed (Task 3A). |
+| R10 | Delivery: a docs folder with several files, a separate fillable AWS checklist, each step ending with a review stop and a suggested commit message. The agent makes no commits. |
+
+## 4. Decision register
+
+Each decision has a reason. "Validation" says whether it has been checked against code yet.
+
+| ID | Decision | Reason | Validation |
+|----|----------|--------|------------|
+| D1 | `SIMPLE_MDOC` only, behind one boolean flag (e.g. `MDOC_BUILDER_LAMBDA_ENABLED`). The Java builder remains the off-state. | Smallest slice that proves the integration. Lets the CRI roll back by configuration. MDL needs library features not yet matched (see D7 and the earlier context file). | Pending Task 2 and 8 |
+| D2 | CRI calls the Lambda directly with the AWS SDK `LambdaClient`. `WalletBEECSTaskRole` gets `lambda:InvokeFunction`. No API Gateway. | Service-to-service call inside AWS. Avoids an extra hop, auth layer and public endpoint. | Pending Task 6, 7 (IAM on task role) |
+| D3 | The Lambda signs with KMS (`kms:Sign` only): SHA-256 of the toBeSigned bytes, KMS Sign with `MessageType.DIGEST` and `ECDSA_SHA_256`, DER converted to 64-byte r\|\|s. Java reads the certificate via `CertificateProvider` and sends it. The Lambda has no S3 access. | Matches how Java signs today. DIGEST avoids the 4096-byte limit of RAW, which the MSO can exceed. Least privilege: no bucket access. | Java side pending Task 2 |
+| D4 | Fixed Lambda `RoleName` per environment. The build-account doc-sign key policy allows it via an `aws:PrincipalArn` condition with the dev and staging account roots as principals. The `doc-sign-cert` stack in build needs one redeploy. This differs from the existing pattern that hardcodes ECS task role ARNs with random suffixes. | A fixed name is predictable, so the key policy needs no per-deploy suffix. Avoids a deployment ordering dependency on role creation. | Pending Task 6, 7 (named IAM, permissions boundary) |
+| D5 | New SAM project directory in this repo. New pipeline `wallet-mdoc-builder-pipeline`. Entries in dev, build, staging and integration `sam-pipelines.tfvars`. Dev doesn't promote. Build promotes to staging and integration. Staging `allowed_services` needs `Lambda` added. | Follows the existing service layout and promotion model. | Pending Task 6 |
+| D6 | Runtime `nodejs26.x`, arm64, following the `document-signing-certificate-issuer` layout (esbuild, VPC config, code signing, permissions boundary). Dynatrace layer excluded. | Consistency with the existing Node Lambda. The library requires Node >=22. | Support of `nodejs26.x` in tooling and region unverified (risk 4) |
+| D7 | Accepted deviations from Java output: Latin-1 only strings (1 to 150 chars), `keyAuthorizations` omitted from `deviceKeyInfo` (Java will remove it separately), stricter validity validation (`validUntil` must be in the future). | These are library behaviours. Java's `keyAuthorizations` removal is in flight. | Pending Task 2 and 3 |
+| D8 | A structural equivalence test against the Java output is a gate before the dev rollout. It replaces the original byte-comparison gate (changed by the user after Task 2). The test decodes both outputs, unwraps tag 24 items and the MSO, normalises fields known to differ, and verifies digests and the signature on both. Byte-level matching is dropped. | Task 2 showed exact byte equality is impossible (MSO key order, digest IDs, namespace and digest order, randomised signatures). Structural matching proves the same claims and trust semantics. | Decided (user, after Task 2). Test design in Task 8; normalisation list in `08-investigations.md` 2.6 |
+| D9 | During development the library is installed from the local checkout, with a guard preventing local references reaching main (Task 3A). Pipeline deployments use the published, pinned npm version. | Library changes can be tried without publishing, library PRs or pipeline runs. Pipelines cannot see a laptop path. | Design in Task 3A |
+| D10 | No automatic fallback to the Java builder. One bounded retry on throttling or timeouts only, then `CredentialServiceException`. Validation errors never retry. (From R7.) | A silent fallback would hide Lambda faults and produce credentials with different bytes. Rollback is the flag. | Values defined in Task 4 |
+| D11 | CRI-to-Lambda identity is a fixed function name per environment. The CRI template constructs the ARN. No Export/ImportValue. (From R6.) | Avoids coupling stack deploy order between two pipelines. | Invariant checked in Task 6 |
+| D12 | Contract carries a `schemaVersion`. The Lambda owns all mdoc mapping (namespaces, FullDate tagging, byte decoding). (From R5.) | Keeps Java thin and the mdoc logic in one place. | Design in Task 4 |
+
+## 5. Validation status
+
+Unverified facts the decisions depend on (details go to the checklist and risk register):
+- `nodejs26.x` availability and tooling support (D6).
+- Whether the pipeline permits named IAM resources and the permissions boundary allows a fixed role name (D4).
+- Lambda and KMS VPC endpoints in build, staging and integration. Only dev is known (`lambda_api_enabled` and `kms_api_enabled` both "Yes").
+- `terraform/stacks/sam-pipelines` has not been read.
+
+## 6. Glossary
+
+| Term | Meaning |
+|------|---------|
+| CRI | Credential issuer. Here, the Java service `example-credential-issuer`. |
+| mdoc | ISO 18013-5 mobile document, CBOR encoded and COSE_Sign1 signed. |
+| MSO | MobileSecurityObject. The signed structure holding digests, device key info and validity. |
+| SimpleDocument | The CRI document model for `SIMPLE_MDOC` (ISO namespace fields plus `type_of_fish`, `number_of_fishing_rods`). |
+| SPKI | SubjectPublicKeyInfo, the DER encoding of a public key. Used for the device key. |
+| DER / r\|\|s | DER is the ASN.1 signature KMS returns. r\|\|s is the 64-byte raw (P1363) form COSE needs. |
+| FullDate | CBOR tag 1004, a date string `YYYY-MM-DD`. |
+| Status list | Token status list. The CRI allocates an index and URI embedded in the credential. |
+| KMS key (doc-sign) | The asymmetric key in the build account used to sign mdocs. |
+| SAM pipeline | Pipeline defined in the infra repo's `sam-pipelines` stack that builds and deploys a SAM application. |
+| Build / dev / staging / integration | The AWS environments. Dev, build and staging share the build-account key and bucket (899032468188). Integration has its own (228170791542). |
+| Local library install | Consuming the mdoc builder from the local checkout during development (doc 12). |
+
+## 7. Repo and path map
+
+| Repo | Local path | Relevant content |
+|------|-----------|------------------|
+| CRI repo (this repo) | `/Users/schoubey/repositories/gds/mobile-wallet-example-credential-issuer` | `example-credential-issuer` (Java CRI), `document-signing-certificate-issuer` (Node Lambda pattern to mirror), `document-builder` (separate Node service, not the target), `platform-ca`, `test-harness`, `.github/workflows`, `quality-gate.manifest.json`, `cog.toml`, `.pre-commit-config.yaml`, `context/` |
+| mdoc builder library | `/Users/schoubey/repositories/gds/mobile-wallet-mdoc-builder` | `README.md`, `docs/validation-rules.md`, `docs/component-architecture.md`, `src`, `package.json` (name `@govuk-one-login/mobile-wallet-mdoc-builder`, version 0.2.0 at time of writing, `engines.node` >=22, ESM with CJS `main` in `dist`) |
+| Infra repo | `/Users/schoubey/repositories/gds/mobile-wallet-onboarding-products-infra` | `terraform/env/<env>/sam-pipelines.tfvars`, `terraform/stacks/sam-pipelines`, `terraform/stacks/base-stacks`. Note: `grep_search` does not reach this repo. Use `read_file` and `list_directory` with absolute paths. |
+
+Key files in the CRI repo:
+- Java path: `example-credential-issuer/src/main/java/uk/gov/di/mobile/wallet/cri/credential/CredentialService.java`
+- Earlier context: `context/integrate-cri-with-mdoc-builder-context-building.md`
+- Plan: `context/docs/cri-mdoc-builder-solution-design-plan.md`
+
+## 8. Where files go
+
+All design output lives in `context/docs/integrate-mdoc-lib-with-cri/`. Nothing is written outside `context/docs/`.
