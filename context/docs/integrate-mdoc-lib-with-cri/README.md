@@ -32,10 +32,10 @@ Rules for any agent working from this folder:
 | 02-architecture.md | 8 | Not started | Yes |
 | 03-lambda-contract.md | 4 | Draft | No |
 | 04-cross-account-access.md | 7 | Not started | Yes |
-| 05-cicd-and-tooling.md | 5 | Not started | Yes (Node 26 tooling) |
+| 05-cicd-and-tooling.md | 5 | Draft | Yes (Node 26 tooling) |
 | 06-infrastructure-and-deployment.md | 6 | Not started | Yes |
 | 07-testing-strategy.md | 8 | Not started | No |
-| 08-investigations.md | 2, 3, 5, 6 | Tasks 2 and 3 done; others not started | No |
+| 08-investigations.md | 2, 3, 5, 6 | Tasks 2, 3 and 5 done; others not started | No |
 | 09-aws-verification-checklist.md | 9 | Not started | n/a (it is the checklist) |
 | 10-risks-and-open-questions.md | 10 | Not started | Yes |
 | 11-implementation-outline.md | 10 | Not started | Yes |

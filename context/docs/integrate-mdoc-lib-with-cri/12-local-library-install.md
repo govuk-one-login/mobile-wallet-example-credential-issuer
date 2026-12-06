@@ -36,7 +36,7 @@ All options were run against the library with esbuild in both `--format=esm` and
 | Risk of leaking to main | High: it is in `package.json` | High | Low (nothing committed) but global state lingers and is easy to forget | None: nothing to commit | None |
 | How to undo | Edit `package.json` and lockfile back | Same | `npm unlink`, remove global link | `npm ci` or `npm install` restores the pinned published version (tested) | Same as (d) |
 
-Not tested for any option: `jest` and `tsc` against the linked package (both follow symlinks by their default settings, but no Lambda project exists yet to try them on), `sam build` and `sam local` (the SAM CLI was not run, and SAM's esbuild builder runs the project's own esbuild, so it should behave like the direct esbuild runs above). Task 5 and the implementation phase must confirm them.
+Tested after the Vitest decision (D16), in a throwaway project on Node 22.23.2 with Vitest 5.1.2, TypeScript 6.0.3 and the library imported by a test: for options (d) and (e), Vitest ran the tests (including `instanceof MdocBuilderError` and an AWS SDK `SignCommand` mock) and `tsc --noEmit` passed with the symlinked library. `npm install --no-save` left `package.json` and `package-lock.json` unchanged in both cases (including the tarball case, which was not run before), and `npm ci` restored the published `0.2.0`. Not tested for any option: `sam build` and `sam local` (the SAM CLI was not run with a local library, and SAM's esbuild builder runs the project's own esbuild, so it should behave like the direct esbuild runs above). The implementation phase must confirm them. Jest is not used (D16).
 
 ### Recommendation
 
@@ -97,7 +97,7 @@ Layers, in order of strength. Layer 1 is the design (nothing to leak). Layers 2 
    ```yaml
    - repo: local
      hooks:
-       - id: mdoc-lambda-no-local-library
+       - id: mdoc-issuer-no-local-library
          name: mdoc issuer Lambda - no local library references
          language: system
          entry: bash .github/scripts/check-no-local-library-refs.sh
@@ -132,6 +132,7 @@ D13 (decided by the user): a manual `sam deploy` of a locally built Lambda to th
 
 The user allows deploying a locally built Lambda to dev by hand. Because that code can contain unpublished library changes and bypasses the pipeline, these rules apply:
 
+0. A CI route also exists: `.github/workflows/dev-deploy.yml` (`workflow_dispatch`, input `service` and `gitRef`) builds any branch or SHA in GitHub Actions and uploads it to the dev pipeline. It uses the lockfile, so it always has the published library pin and cannot carry a local library. Use it when the change does not need a local library (`05-cicd-and-tooling.md` C8, section 6.3).
 1. Dev account only. Never build, staging or integration. Those only receive what the pipeline builds from main.
 2. Two ways to do it, in order of preference:
    - Personal stack (preferred): `sam deploy --stack-name <your-initials>-mdoc-issuer-dev` with a different function name and role name from the fixed ones in D4 and D11. It cannot disturb the pipeline-owned stack, and the CRI keeps calling the fixed function. To try it from the CRI, point the dev CRI's function ARN configuration at the personal function for the duration of the test, which is a manual change to a dev environment variable and must be put back.
@@ -181,7 +182,7 @@ Rules:
 
 The committed manifest always pins a published version, so cutover is changing which published version is pinned, then proving it.
 
-Initial state (before any library work): `package.json` has the exact version chosen for OQ-3.1 (default candidate `0.2.0`), added once with:
+Initial state (before any library work): `package.json` pins the exact version `0.2.0` (OQ-3.1 option c, D18), added once with:
 
 ```bash
 cd <lambda-dir>
@@ -209,7 +210,7 @@ If the library change should be tried first in a deployed environment: publish t
 | ID | Item | Owner | Blocks |
 |---|---|---|---|
 | OQ-12.1 | Closed: manual dev deploy allowed (D13). Follow-ups in 5a: do the dev account permissions, the code-signing config and the pipeline-owned stack allow a laptop `sam deploy`? (checklist items) | Implementer, AWS access | Rollout rules |
-| OQ-12.2 | `jest`, `tsc` and `sam build` against a symlinked library were not run (no Lambda project exists). Confirm in the implementation phase | Implementer | Implementation phase 1 |
+| OQ-12.2 | Vitest and `tsc` against the symlinked library and the tarball were tested (see section 3). `sam build` and `sam local` against a local library are still untested. Confirm in the implementation phase | Implementer | Implementation phase 1 |
 | OQ-12.3 | The directory name is closed (`mdoc-issuer`, D15). Still open: the exact quoting of the `lib:local:packed` script | Implementer | None |
 | OQ-12.4 | Whether the library's release process supports a pre-release or tagged build for early testing in a deployed environment | Library maintainers | Optional |
-| OQ-12.5 | Node 26 behaviour of the library and the Lambda's `engines` range (the sibling range excludes 26) | Implementer, Task 5 | Implementation phase 1 |
+| OQ-12.5 | Node 26 behaviour of the library and the Lambda's `engines` range. The library's own CI runs Node 22 and 24 only (05 C14), and the sibling Lambda's `engines` excludes 26. The Lambda uses `>=22.12.0` (05 section 4) | Implementer | Implementation phase 1 |

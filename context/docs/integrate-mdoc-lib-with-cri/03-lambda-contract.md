@@ -30,7 +30,7 @@ A developer on either side should be able to code against this file alone. Names
 ## 2. Where the contract lives and who owns it
 
 - Single source: JSON Schema files in the Lambda directory, `<lambda-dir>/schema/simple-mdoc-request.v1.schema.json` and `simple-mdoc-response.v1.schema.json` (working paths; sections 4.3 and 5.3 hold the v1 text).
-- Owner: the team that owns the Lambda. `.github/CODEOWNERS` should require review from the same owners for `<lambda-dir>/schema/**` and for the Java contract test (Task 5 adds the entries).
+- Owner: the team that owns the Lambda. `.github/CODEOWNERS` has only the global `*` rule today, which already covers `mdoc-issuer/schema/**` and the Java contract test, so no CODEOWNERS change is needed unless the owners should differ (`05-cicd-and-tooling.md` C10).
 - Consumers:
   - The Lambda validates every request against the schema at runtime (with a JSON Schema validator such as Ajv, pinned) and then runs the checks the schema cannot express (section 4.4). One schema means the runtime check and the documented contract cannot drift.
   - The Java CRI has a contract test that serialises a real request and validates it against the schema file. The Java and Lambda code are in the same repository, so the Gradle test can read the schema by relative path. A change under `<lambda-dir>/schema/**` must trigger both the Lambda and the CRI PR checks (path filter, Task 5).

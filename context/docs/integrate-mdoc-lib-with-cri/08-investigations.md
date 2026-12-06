@@ -134,7 +134,7 @@ Sources: `/Users/schoubey/repositories/gds/mobile-wallet-mdoc-builder` (README, 
 | Version string | 0.2.0 | 0.2.0 (unreleased changes under the same number) |
 
 Consequences:
-- D7 says `keyAuthorizations` is omitted from the library output, and that Java will remove it separately. That is true only for unreleased code. The published 0.2.0 still emits it, so a Lambda built from the published package would match Java on this point today, and a Lambda built from the local checkout would not. Which one is wanted is a new open question (OQ-3.1 below). D7 itself is left unchanged.
+- D7 says `keyAuthorizations` is omitted from the library output, and that Java will remove it separately. That is true only for unreleased code. The published 0.2.0 still emits it, so a Lambda built from the published package would match Java on this point today, and a Lambda built from the local checkout would not. Which one is wanted was a new open question (OQ-3.1 below), now decided as option c (D18). D7 itself is left unchanged: `keyAuthorizations` stays emitted until a later library release is pinned.
 - During development (D9) the Lambda tests the local HEAD, while pipelines deploy the published package. The two behave differently, so the cutover step (doc 12) must re-run tests against the pinned published version, and a library release containing the HEAD changes is needed before the two agree.
 - For SIMPLE_MDOC, the mixed-value feature is not used (all values are primitives), so the other differences do not affect behaviour.
 - MSO key order is the same in 0.2.0 and HEAD (`docType` last), so finding N1 holds for both.
@@ -174,7 +174,7 @@ Behaviour:
 - Engines: `node >=22`. The library `.nvmrc` is 22.22.2. The target Lambda runtime is `nodejs26.x` (D6), which satisfies `>=22`. The library has not been tested on Node 26 as far as this repo shows (CI Node version in its workflows was not read). Recorded as a risk for Task 5 and a checklist item.
 - esbuild bundling (SAM `BuildMethod: esbuild`, as in `document-signing-certificate-issuer/template.yaml`: `Minify: true`, `Target: es2020`, `MainFields: module,main`): the library has an `exports` map, which esbuild uses before `mainFields`. Resolution picks the `import` or `require` condition from how the Lambda imports it. All three dependencies are plain JS with no dynamic requires seen in `dist/index.js`. Not tested by building. Items to verify during implementation: (a) `Target: es2020` is lower than what the library ships; esbuild down-levels syntax, but anything it cannot (e.g. top-level await, `Uint8Array` type behaviour) would fail the build, (b) `node:crypto` stays external under `platform: node`, (c) the output format with `"type": "module"` in the Lambda `package.json`, (d) minification does not break `error.name` or `instanceof MdocBuilderError` (the Lambda should check `error.name` as well as `instanceof`).
 - Registry: the package is public. `https://registry.npmjs.org/@govuk-one-login%2fmobile-wallet-mdoc-builder` returns 200 without authentication, and `npm pack` of 0.2.0 works. The sibling Lambda's `.npmrc` sets `engine-strict=true`, `ignore-scripts=true` and `minReleaseAge=7d`. A library release has to be at least 7 days old before it can be installed in a project with that `.npmrc`, and Dependabot has a 7-day cooldown too. 0.2.0 is well over 7 days old.
-- Version to pin: `0.2.0`, exact, no `^` or `~` (rule: exact versions). It is the only version with the full feature set that is published, and there is no newer one. If `keyAuthorizations` must be omitted (D7), pin a later release that contains the HEAD changes, once published (OQ-3.1).
+- Version to pin: `0.2.0`, exact, no `^` or `~` (rule: exact versions). It is the only version with the full feature set that is published, and there is no newer one. Decided (D18, OQ-3.1 option c): pin `0.2.0` now. When D7's omission of `keyAuthorizations` is wanted, pin a later release that contains the HEAD changes, once published.
 - Dependabot: add an `npm` ecosystem entry for the new Lambda directory in `.github/dependabot.yml` (the existing entries use a weekly Monday schedule, `cooldown` 7 days, label `dependencies` and commit prefix `chore`). Task 5 covers the file-by-file changes.
 
 ### 3.4 Mapping: SimpleDocument JSON to MdocBuilderInput
@@ -220,13 +220,27 @@ Java's `parseDate` uses `DateTimeFormatter.ofPattern("dd-MM-yyyy")` with the def
 
 ### 3.6 Open questions raised by Task 3
 
-- OQ-3.1 (new, needs decision): which library version should pipelines deploy, given that published 0.2.0 emits `keyAuthorizations` and HEAD does not? Options: (a) pin 0.2.0 now (matches Java today, differs from D7 text), (b) wait for a release containing HEAD (matches D7, delays), (c) pin 0.2.0 and bump after release. The user decides; owner: user. Blocks: Lambda implementation phase pin, cutover.
+- OQ-3.1 (decided by the user: option c, recorded as D18): pin published `0.2.0` now, and bump after a library release that contains the HEAD changes (such as `keyAuthorizations` omitted). Until then the Lambda output includes `keyAuthorizations` and matches Java today. The cutover to a newer pin follows `12-local-library-install.md` section 8.
 - OQ-3.2: confirm the library on Node 26 (library CI Node version unread). Closed by a test run during implementation and by the checklist.
 - OQ-3.3: confirm `asBase64Url()` has no padding (Java uses no padding). Closed by a unit test in the Lambda.
 
 ## Task 5: CI/CD and tooling
 
-Not started.
+Findings are in `05-cicd-and-tooling.md` (section 2, C1 to C12, and section 3). Summary of the evidence:
+
+- Workflows are consolidated: `pull-request-checks.yml`, `push-to-main.yml` and `dev-deploy.yml` hold per-service jobs. Push to main uploads a signed, built SAM artifact to the build account's artifact bucket with `devplatform-upload-action`, which triggers the pipeline from `terraform/stacks/sam-pipelines`. Dev is reached through `dev-deploy.yml`.
+- Blocker found by test: the pinned SAM CLI (`1.160.0` default; `1.166.2` tested locally) rejects `nodejs26.x` in `sam build` and in `sam validate --lint`. Support starts at SAM CLI 1.173.0.
+- `quality-gate.manifest.json` references per-service workflow files that do not exist.
+- The Java removal of `keyAuthorizations` was reverted on 2026-11-12 (commit `9a0fdd5`), so Java still emits it. This supports OQ-3.1 option (a), pinning library `0.2.0`, but no decision was changed.
+- Evidence sources: the three workflows and six reusable workflows, `quality-gate.manifest.json`, `.github/dependabot.yml`, `CODEOWNERS`, `.pre-commit-config.yaml`, `cog.toml`, the DSC `package.json`, `template.yaml`, config files and `sonar-project.properties`, the infra repo `sam-pipelines` README, outputs and the dev and build tfvars entries for `wallet-doc-sign-cert-pipeline`, `npm view` engines for the tooling, and a throwaway local test of `sam validate`, `sam build` and `checkov` (deleted).
+
+### Task 5 re-run after the Vitest decision (D16)
+
+Re-run on request, comparing the library's setup against DSC. Results are in `05-cicd-and-tooling.md` C13 to C15 and section 3:
+- Library config read: `vitest.config.ts`, `vitest.config.component.ts`, `eslint.config.js`, `tsconfig.json`, `.prettierignore`, `sonar-project.properties`, `.pre-commit-config.yaml`, `AGENTS.md`, `package.json` and all eight workflows.
+- Library CI runs Node 22 (`.nvmrc` 22.22.2) and, for the built package, 22 and 24. Never 26. This resolves the "library CI Node version was not read" point in 3.3 and OQ-3.2: the library has no Node 26 evidence of its own.
+- Tested locally (throwaway project, Node 22.23.2, deleted afterwards): Vitest 5.1.2 plus v8 coverage plus the library (published pin, `--no-save` symlink, `--no-save` tarball), `instanceof MdocBuilderError`, an AWS SDK KMS `SignCommand` mock with `aws-sdk-client-mock` 4.1.0 and `aws-sdk-client-mock-vitest` 8.0.0, and `tsc --noEmit` with the library's compiler options on the symlinked library. All passed. A fresh install of the exact older pins `vitest@5.1.1` and `@vitest/coverage-v8@5.1.1` failed with an npm peer-resolution error on npm 10.9.8, and installing 5.1.2 worked.
+- Task 3A (`12-local-library-install.md`) re-run: the previously untested Jest/tsc claim is replaced by the Vitest/tsc results above. Task 3 (library interface and mapping) and Task 4 (contract) do not depend on the test runner, so they were not changed.
 
 ## Task 6: Infra repo and deployment mechanics
 
