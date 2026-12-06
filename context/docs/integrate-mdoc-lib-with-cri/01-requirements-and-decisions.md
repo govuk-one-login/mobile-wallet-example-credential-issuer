@@ -54,6 +54,7 @@ Each decision has a reason. "Validation" says whether it has been checked agains
 | D10 | No automatic fallback to the Java builder. One bounded retry on throttling or timeouts only, then `CredentialServiceException`. Validation errors never retry. (From R7.) | A silent fallback would hide Lambda faults and produce credentials with different bytes. Rollback is the flag. | Values defined in Task 4 |
 | D11 | CRI-to-Lambda identity is a fixed function name per environment. The CRI template constructs the ARN. No Export/ImportValue. (From R6.) | Avoids coupling stack deploy order between two pipelines. | Invariant checked in Task 6 |
 | D12 | Contract carries a `schemaVersion`. The Lambda owns all mdoc mapping (namespaces, FullDate tagging, byte decoding). (From R5.) | Keeps Java thin and the mdoc logic in one place. | Design in Task 4 |
+| D13 | A manual `sam deploy` of a locally built Lambda to the dev account is allowed, with the rules in `12-local-library-install.md` 5a. It is never allowed for build, staging or integration. | The user wants to try local library changes in a real dev environment without a library release or a pipeline run. | Decided (user, closes OQ-12.1). Feasibility (code signing, deploy permissions, pipeline-owned stack) unverified, goes to the AWS checklist |
 
 ## 5. Validation status
 

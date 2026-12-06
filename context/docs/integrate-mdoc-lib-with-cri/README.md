@@ -39,4 +39,4 @@ Rules for any agent working from this folder:
 | 09-aws-verification-checklist.md | 9 | Not started | n/a (it is the checklist) |
 | 10-risks-and-open-questions.md | 10 | Not started | Yes |
 | 11-implementation-outline.md | 10 | Not started | Yes |
-| 12-local-library-install.md | 3A | Not started | No |
+| 12-local-library-install.md | 3A | Draft | No |
