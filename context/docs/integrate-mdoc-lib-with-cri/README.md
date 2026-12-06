@@ -36,7 +36,7 @@ Rules for any agent working from this folder:
 | 06-infrastructure-and-deployment.md | 6 | Draft | Yes |
 | 07-testing-strategy.md | 8 | Draft | No |
 | 08-investigations.md | 2, 3, 5, 6 | Tasks 2, 3, 5, 6, 7 and 8 done; others not started | No |
-| 09-aws-verification-checklist.md | 9 | Not started | n/a (it is the checklist) |
+| 09-aws-verification-checklist.md | 9 | Draft (no results yet) | n/a (it is the checklist) |
 | 10-risks-and-open-questions.md | 10 | Not started | Yes |
 | 11-implementation-outline.md | 10 | Not started | Yes |
 | 12-local-library-install.md | 3A | Draft | No |
