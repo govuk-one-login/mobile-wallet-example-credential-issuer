@@ -461,7 +461,7 @@ Rules, for the Lambda and for the CRI client code:
 2. Allowed in logs: `schemaVersion`, `status`, `error.code`, `retryable`, the attempt number, `context.statusList.idx`, the key ARN, the AWS request ID, durations, payload sizes in bytes, `meta` versions, and the `field` paths from `violations` (the paths, such as `document.portrait`, never a value).
 3. Violation `message` text comes from the library or from this contract. All custom library messages are static text (08 section 3), but Zod's default messages were not checked for echoing input. A required test sends a distinctive sentinel value in each field in turn and asserts that the sentinel appears neither in the response nor in any log line.
 4. The Lambda uses a structured logger (the sibling Lambda uses `@aws-lambda-powertools/logger`) with no automatic event logging (`logEvent` off), and a redaction list for the keys `document`, `deviceKey`, `signingCertificate`, `credential`.
-5. CloudWatch alarms and dashboards use `error.code` only (Task 8).
+5. No CloudWatch alarms or dashboards are built for the Lambda (D20). If they are added later, they should use `error.code` only, never request values.
 6. CRI side: log `error.code`, `retryable` and attempt only. Use a generic exception message for `CredentialServiceException`, as today.
 
 ## 10. Open items and decisions from this task
