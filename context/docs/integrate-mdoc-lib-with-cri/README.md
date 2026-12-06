@@ -35,7 +35,7 @@ Rules for any agent working from this folder:
 | 05-cicd-and-tooling.md | 5 | Not started | Yes (Node 26 tooling) |
 | 06-infrastructure-and-deployment.md | 6 | Not started | Yes |
 | 07-testing-strategy.md | 8 | Not started | No |
-| 08-investigations.md | 2, 3, 5, 6 | Task 2 section done; others not started | No |
+| 08-investigations.md | 2, 3, 5, 6 | Tasks 2 and 3 done; others not started | No |
 | 09-aws-verification-checklist.md | 9 | Not started | n/a (it is the checklist) |
 | 10-risks-and-open-questions.md | 10 | Not started | Yes |
 | 11-implementation-outline.md | 10 | Not started | Yes |

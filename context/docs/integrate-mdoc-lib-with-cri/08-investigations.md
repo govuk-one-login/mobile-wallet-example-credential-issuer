@@ -120,7 +120,109 @@ Options B and C (partial byte matching, changing the library) are not pursued. T
 
 ## Task 3: mdoc builder library
 
-Not started.
+Sources: `/Users/schoubey/repositories/gds/mobile-wallet-mdoc-builder` (README, `docs/validation-rules.md`, `docs/component-architecture.md`, `src/`, `package.json`, `tsdown.config.ts`, git history) and the published tarball of 0.2.0 (downloaded to a temporary directory with `npm pack`, inspected, then deleted). Nothing in the library repo was changed.
+
+### 3.1 Local checkout is NOT the published 0.2.0 (important)
+
+`npm view` shows one published version line: `0.0.0`, `0.1.0`, `0.2.0` (dist-tag `latest` = 0.2.0, published 2026-09-30). The local checkout's `package.json` also says `0.2.0`, but HEAD (`feb468e`) is 31 commits past the `v0.2.0` tag. Differences that matter:
+
+| Aspect | Published 0.2.0 (tag `v0.2.0`) | Local HEAD |
+|---|---|---|
+| `deviceKeyInfo` | Includes `keyAuthorizations: {nameSpaces: [...]}`. Confirmed in the published `dist/index.js` (4 matches) and in the tag's `src/deviceKey/deviceKey.ts` | Omitted. `buildDeviceKeyInfo(spkiBytes)` takes no namespace list |
+| Map and array-of-map values | Homogeneous only | Mixed primitive types allowed (`feat: allow mixed value types...`) |
+| Dependencies | `cbor2` 2.3.0, `zod` 4.4.3 | `cbor2` 2.4.2, `zod` 4.6.7 |
+| Version string | 0.2.0 | 0.2.0 (unreleased changes under the same number) |
+
+Consequences:
+- D7 says `keyAuthorizations` is omitted from the library output, and that Java will remove it separately. That is true only for unreleased code. The published 0.2.0 still emits it, so a Lambda built from the published package would match Java on this point today, and a Lambda built from the local checkout would not. Which one is wanted is a new open question (OQ-3.1 below). D7 itself is left unchanged.
+- During development (D9) the Lambda tests the local HEAD, while pipelines deploy the published package. The two behave differently, so the cutover step (doc 12) must re-run tests against the pinned published version, and a library release containing the HEAD changes is needed before the two agree.
+- For SIMPLE_MDOC, the mixed-value feature is not used (all values are primitives), so the other differences do not affect behaviour.
+- MSO key order is the same in 0.2.0 and HEAD (`docType` last), so finding N1 holds for both.
+
+### 3.2 Public interface summary
+
+Single entry point `buildMdoc(input: MdocBuilderInput, sign: SigningFunction): Promise<Mdoc>`. Exports (from `src/index.ts`): `buildMdoc`, `DateFormat` (`FullDate = 0`, `DateTime = 1`), `MdocBuilderError`, and the types `PrimitiveElementValue`, `DataElementValue`, `DataElement`, `NameSpaces`, `CredentialValidity`, `StatusList`, `MdocBuilderInput`, `SigningFunction`, `Mdoc`, `ValidationError`.
+
+```ts
+interface MdocBuilderInput {
+  documentType: string;                              // 1..128, Latin-1
+  nameSpaces: Map<string, DataElement[]>;            // >=1 namespace; key 1..256 Latin-1; 1..256 elements each
+  deviceKey: Uint8Array;                             // SPKI DER, P-256 only, 1..2048 bytes
+  credentialValidity: { earliestValidFrom?: Date; validUntil: Date; expectedUpdate?: Date };
+  statusList: { idx: number; uri: string };          // idx integer 0..4294967295; uri valid URL <=2048; strict (no extra keys)
+  certificateChain: [Uint8Array, ...Uint8Array[]];   // DER, each 1..8192 bytes; only [0] is used
+}
+interface DataElement { elementIdentifier: string; elementValue: DataElementValue; dateFormat?: DateFormat }
+type SigningFunction = (toBeSigned: Uint8Array) => Promise<Uint8Array>; // must return 64-byte r||s
+interface Mdoc { asBase64Url(): string; asHex(): string; asBytes(): Uint8Array }
+```
+
+Behaviour:
+- Order inside `buildMdoc`: validate (all violations collected) -> device key -> issuer signed items and digests -> validity -> MSO -> sign and issuerAuth -> assemble.
+- `signed` and `validFrom` are taken from `new Date()` at build time and cannot be injected. `validUntil` must be strictly in the future. `earliestValidFrom` must be before `validUntil`.
+- The signer receives the COSE `Sig_Structure` bytes (not a hash). For KMS the callback must SHA-256 them and call KMS with `DIGEST` (D3), then convert DER to 64-byte `r||s` with fixed 32-byte padding.
+- Errors: only `MdocBuilderError` (`name` = `"MdocBuilderError"`, optional `violations: {field, message}[]`, optional `cause`). Cases: validation failure (message `Input validation failed`), device key import or non-EC or non-P-256, signing function threw (message `Signing function threw an error`, `cause` set), non-`Uint8Array` return, or length not 64. The library does not distinguish a throttled KMS call from any other signer failure: the original error is only in `cause`. The Lambda must classify retryable errors itself, from the `cause` (Task 4).
+- Output: `asBase64Url()` (is the CRI credential format; the Java builder uses Base64URL with no padding. Padding in the library output is to be confirmed in a test, as it was not read), `asHex()`, `asBytes()`.
+- Library never decodes or verifies mdocs. Only the first certificate is used.
+- Validation limits relevant to SIMPLE_MDOC: strings 1..150 Latin-1 (empty strings rejected, unlike Java), `Uint8Array` 1..1,572,864 bytes (1.5 MB; portrait limit), numbers within the safe-integer range, `dateFormat` allowed only on date-typed values.
+
+### 3.3 Packaging and consumption
+
+- Name `@govuk-one-login/mobile-wallet-mdoc-builder`, `"type": "module"`, dual format: `exports["."]` has `import` (`dist/index.js`, types `index.d.ts`) and `require` (`dist/index.cjs`, types `index.d.cts`). `main` = `dist/index.cjs`, `types` = `dist/index.d.ts`. `files` = `["dist"]`. No `module` field.
+- Build: `tsdown` (`format: ["esm","cjs"]`, `dts`, `sourcemap`, `clean`, `hash: false`). Not bundled: runtime dependencies stay external (`zod`, `node:crypto`, `cbor2` imports are present in `dist/index.js`).
+- Runtime dependencies: `cbor2`, `zod`, both pinned exactly in the library. Node built-ins: `node:crypto` (`randomBytes`, `createPublicKey`), global `crypto.subtle` and `Buffer`. No native addons.
+- Engines: `node >=22`. The library `.nvmrc` is 22.22.2. The target Lambda runtime is `nodejs26.x` (D6), which satisfies `>=22`. The library has not been tested on Node 26 as far as this repo shows (CI Node version in its workflows was not read). Recorded as a risk for Task 5 and a checklist item.
+- esbuild bundling (SAM `BuildMethod: esbuild`, as in `document-signing-certificate-issuer/template.yaml`: `Minify: true`, `Target: es2020`, `MainFields: module,main`): the library has an `exports` map, which esbuild uses before `mainFields`. Resolution picks the `import` or `require` condition from how the Lambda imports it. All three dependencies are plain JS with no dynamic requires seen in `dist/index.js`. Not tested by building. Items to verify during implementation: (a) `Target: es2020` is lower than what the library ships; esbuild down-levels syntax, but anything it cannot (e.g. top-level await, `Uint8Array` type behaviour) would fail the build, (b) `node:crypto` stays external under `platform: node`, (c) the output format with `"type": "module"` in the Lambda `package.json`, (d) minification does not break `error.name` or `instanceof MdocBuilderError` (the Lambda should check `error.name` as well as `instanceof`).
+- Registry: the package is public. `https://registry.npmjs.org/@govuk-one-login%2fmobile-wallet-mdoc-builder` returns 200 without authentication, and `npm pack` of 0.2.0 works. The sibling Lambda's `.npmrc` sets `engine-strict=true`, `ignore-scripts=true` and `minReleaseAge=7d`. A library release has to be at least 7 days old before it can be installed in a project with that `.npmrc`, and Dependabot has a 7-day cooldown too. 0.2.0 is well over 7 days old.
+- Version to pin: `0.2.0`, exact, no `^` or `~` (rule: exact versions). It is the only version with the full feature set that is published, and there is no newer one. If `keyAuthorizations` must be omitted (D7), pin a later release that contains the HEAD changes, once published (OQ-3.1).
+- Dependabot: add an `npm` ecosystem entry for the new Lambda directory in `.github/dependabot.yml` (the existing entries use a weekly Monday schedule, `cooldown` 7 days, label `dependencies` and commit prefix `chore`). Task 5 covers the file-by-file changes.
+
+### 3.4 Mapping: SimpleDocument JSON to MdocBuilderInput
+
+Request field names in the left column other than the SimpleDocument fields (`docType`, `deviceKey`, `signingCertificate`, `credentialTtlSeconds`, `statusList`, `keyArn`, `schemaVersion`) are provisional. Task 4 fixes them in `03-lambda-contract.md`.
+
+Constants: `documentType` = `uk.gov.account.wallet-onboarding.example-credential-issuer.simplemdoc.1` (from the request `docType`; 76 characters, within 128). ISO namespace = `org.iso.18013.5.1`. SIMPLE_MDOC namespace = `uk.gov.account.wallet-onboarding.example-credential-issuer.simplemdoc.1`.
+
+| Source (request) | Target in `MdocBuilderInput` | Transformation and validation done by the Lambda |
+|---|---|---|
+| `docType` | `documentType` | Pass through. Lambda should check it is one it supports |
+| `family_name` | `nameSpaces[ISO]`, `elementIdentifier: "family_name"`, string | Required. Library: 1..150, Latin-1 |
+| `given_name` | ISO, `given_name`, string | Same |
+| `portrait` (standard Base64 string) | ISO, `portrait`, `Uint8Array` | Decode with strict standard Base64, as Java `Base64.getDecoder()` does (`Buffer.from(x, "base64")` is lenient and silently skips bad characters, so validate the alphabet and padding first). Library: 1 byte to 1.5 MB |
+| `birth_date` (`dd-MM-yyyy`) | ISO, `birth_date`, `Date` + `dateFormat: FullDate` | Parse to year, month, day. Build `new Date(Date.UTC(y, m-1, d))`, then check the parts round-trip (`Date.UTC` rolls 31-02 into March). The library formats FullDate from UTC fields, so UTC midnight is required |
+| `issue_date` | ISO, `issue_date`, `Date` + `FullDate` | Same |
+| `expiry_date` | ISO, `expiry_date`, `Date` + `FullDate` | Same. Note this is a document field, unrelated to `validUntil` |
+| `issuing_country` | ISO, `issuing_country`, string | Required, Latin-1, 1..150 |
+| `document_number` | ISO, `document_number`, string | Same |
+| `type_of_fish` | `nameSpaces[SIMPLE_MDOC]`, `type_of_fish`, string | Same |
+| `number_of_fishing_rods` | SIMPLE_MDOC, `number_of_fishing_rods`, number | Must be an integer. The library accepts any safe number and `cbor2` would encode a fraction as a float, so the Lambda must reject non-integers. Java accepts only `int` (32-bit). Schema should require it (N3) |
+| `deviceKey` (base64 SPKI) | `deviceKey` | Decode Base64 to `Uint8Array`. Java sends `ECPublicKey.getEncoded()`, which is X.509 SPKI DER |
+| `signingCertificate` (base64 DER) | `certificateChain: [der]` | Decode. Java sends `X509Certificate.getEncoded()` |
+| `credentialTtlSeconds` | `credentialValidity.validUntil` | `new Date(Date.now() + ttl * 1000)`. Must be in the future, so `ttl >= 1`. Java accepts any `long` incl. 0 or negative. Make this explicit in the contract |
+| `statusList.idx` | `statusList.idx` | Integer 0..4294967295 (Java sends `Integer`) |
+| `statusList.uri` | `statusList.uri` | Valid URL, <= 2048 characters |
+| `keyArn` | not in `MdocBuilderInput` | Used only by the signing callback (`KeyId`) |
+| `schemaVersion` | not in `MdocBuilderInput` | Checked by the Lambda handler (Task 4) |
+| (none) | `credentialValidity.earliestValidFrom`, `expectedUpdate` | Not sent for SIMPLE_MDOC. Java's `SimpleMdocHandler` passes no `expectedUpdateSeconds` today. The contract can add an optional field later |
+
+Element order inside each namespace: use the order in Task 2 section 2.2 (ISO: `family_name`, `given_name`, `portrait`, `birth_date`, `issue_date`, `expiry_date`, `issuing_country`, `document_number`). The order does not affect validity, but keeping it avoids needless differences. Namespace insertion order is fixed by the Lambda (Java's is undefined).
+
+Java's `parseDate` uses `DateTimeFormatter.ofPattern("dd-MM-yyyy")` with the default SMART resolver. SMART mode may accept an out-of-range day such as 31-04 by clamping it, while the Lambda would reject it. The exact Java behaviour was not run. It is recorded as a low-risk difference: the Lambda is stricter.
+
+### 3.5 Library gaps and constraints found
+
+- G1: published 0.2.0 emits `keyAuthorizations` (see 3.1). Contradicts the assumption in D7.
+- G2: strings must be non-empty, so an empty `type_of_fish` or name passes Java and fails the Lambda. Part of D7's stricter validation.
+- G3: the signer error is opaque (`cause` only). Retry classification is the Lambda's job.
+- G4: `signed` cannot be injected, so deterministic tests need fake timers.
+- G5: the library has no hook to inject digest IDs or salts (see N2).
+- G6: input errors name the `field` and `message` and never echo the value in `message` for the rules read, but Zod default messages for wrong types were not checked for value leakage. The Lambda should log `violations` field paths only (PII rule, Task 4).
+
+### 3.6 Open questions raised by Task 3
+
+- OQ-3.1 (new, needs decision): which library version should pipelines deploy, given that published 0.2.0 emits `keyAuthorizations` and HEAD does not? Options: (a) pin 0.2.0 now (matches Java today, differs from D7 text), (b) wait for a release containing HEAD (matches D7, delays), (c) pin 0.2.0 and bump after release. The user decides; owner: user. Blocks: Lambda implementation phase pin, cutover.
+- OQ-3.2: confirm the library on Node 26 (library CI Node version unread). Closed by a test run during implementation and by the checklist.
+- OQ-3.3: confirm `asBase64Url()` has no padding (Java uses no padding). Closed by a unit test in the Lambda.
 
 ## Task 5: CI/CD and tooling
 
