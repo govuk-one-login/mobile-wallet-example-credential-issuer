@@ -1,4 +1,4 @@
-# Implementation Plan: Solution design for the mdoc builder Lambda integration
+# Implementation Plan: Solution design for the mdoc issuer Lambda integration
 
 > **NO COMMITS. READ THIS FIRST.**
 > The executing agent must NOT run `git commit`, `git add`, `git push`, `git stash`, `git reset` or any other command that changes git state, at any point in this plan. This applies to every task, including this plan file itself.
@@ -31,11 +31,11 @@ Related repos (local paths):
 10. Delivery: a docs folder with several files (separate fillable AWS checklist), each step ending with a stop for review and a suggested commit message. **No commits are made by the agent.**
 
 ## Decisions carried in as inputs
-- D: SIMPLE_MDOC only, behind a single boolean flag (e.g. `MDOC_BUILDER_LAMBDA_ENABLED`); Java builder remains the off-state.
+- D: SIMPLE_MDOC only, behind a single boolean flag (e.g. `MDOC_ISSUER_LAMBDA_ENABLED`); Java builder remains the off-state.
 - D: CRI calls the Lambda directly with AWS SDK `LambdaClient`; `WalletBEECSTaskRole` gets `lambda:InvokeFunction`; no API Gateway.
 - D: Lambda signs with KMS (`kms:Sign` only): SHA-256 the toBeSigned bytes, KMS Sign with MessageType.DIGEST and ECDSA_SHA_256, convert DER to 64-byte r||s. Java reads the cert via `CertificateProvider` and sends it; Lambda has no S3 access.
 - D: Fixed Lambda `RoleName` per environment. Build-account doc-sign key policy allows it via an `aws:PrincipalArn` condition with dev and staging account roots. `doc-sign-cert` stack in build needs one redeploy. This differs from the existing pattern that hardcodes ECS task role ARNs with random suffixes.
-- D: New SAM project dir in this repo; new pipeline `wallet-mdoc-builder-pipeline`; entries in dev, build, staging and integration sam-pipelines.tfvars; dev doesn't promote; build promotes to staging and integration; staging `allowed_services` needs `Lambda` added.
+- D: New SAM project dir in this repo; new pipeline `wallet-mdoc-issuer-pipeline`; entries in dev, build, staging and integration sam-pipelines.tfvars; dev doesn't promote; build promotes to staging and integration; staging `allowed_services` needs `Lambda` added.
 - D: Runtime `nodejs26.x`, arm64, following `document-signing-certificate-issuer` layout (esbuild, VPC config, code signing, permissions boundary). Dynatrace layer excluded from the design.
 - D: Accepted deviations from Java output: Latin-1 only strings (1 to 150 chars), `keyAuthorizations` omitted from deviceKeyInfo (Java will remove it separately), stricter validity validation (validUntil must be in the future).
 - D: A byte-comparison test against the Java output is a gate before the dev rollout.
@@ -129,7 +129,7 @@ Each task ends with a stop for user review and a suggested commit message. **The
 - Objective: write 03-lambda-contract.md: request and response JSON with schemaVersion, field mapping, typed error responses, timeouts, retry rule, payload size limits (check portrait size from fixtures), PII logging rules.
 - Guidance: include example payloads and a JSON schema; say where the schema lives and who owns it; define version-mismatch behaviour.
 - Demo: a contract a developer on either side could code against.
-- Suggested commit message (do NOT commit): `docs: define mdoc builder lambda contract`
+- Suggested commit message (do NOT commit): `docs: define mdoc issuer lambda contract`
 
 ### Task 5: Investigate CI/CD and tooling
 - Objective: read the doc-signing-certificate-issuer and CRI workflows, quality-gate.manifest.json, sonar, dependabot, CODEOWNERS, .pre-commit-config.yaml, cog.toml, README and package scripts. Trace how push-to-main uploads artifacts and how the infra pipeline picks them up.
@@ -171,7 +171,7 @@ Each task ends with a stop for user review and a suggested commit message. **The
 - Objective: read the whole folder as a fresh agent would. Fix contradictions between files, check decision IDs and links, confirm every file states its status and its dependency on checklist results. Update the README status table.
 - Guidance: apply any checklist results the user has provided by then. Anything still missing stays in the register as blocking.
 - Demo: the user reviews the full design and signs it off; a later implementation plan can then be written from 11-implementation-outline.md.
-- Suggested commit message (do NOT commit): `docs: finalise mdoc builder lambda solution design`
+- Suggested commit message (do NOT commit): `docs: finalise mdoc issuer lambda solution design`
 
 ## Rules for the executing agent
 - **NEVER COMMIT.** Do not run `git commit`, `git add`, `git push` or any git command that modifies the repository or index. Read-only git commands (`git status`, `git diff`, `git log`) are allowed. Commit messages in this plan are suggestions shown to the user only.

@@ -1,4 +1,4 @@
-# 03 Lambda contract (CRI to mdoc builder Lambda)
+# 03 Lambda contract (CRI to mdoc issuer Lambda)
 
 Status: Draft (Task 4). Decisions used: D1, D2, D3, D7, D10, D11, D12. Facts from `08-investigations.md` sections 2 and 3.
 Depends on checklist results: no. Open questions OQ-4.1 to OQ-4.7 were answered by the user and are recorded in section 10.
@@ -9,8 +9,8 @@ A developer on either side should be able to code against this file alone. Names
 
 | Item | Value |
 |---|---|
-| Caller | `SimpleMdocHandler` in the Java CRI, when `MDOC_BUILDER_LAMBDA_ENABLED=true` (D1) |
-| Callee | Node Lambda `<function-name>` (working name `mdoc-builder-<environment>`, fixed per environment, D11) |
+| Caller | `SimpleMdocHandler` in the Java CRI, when `MDOC_ISSUER_LAMBDA_ENABLED=true` (D1) |
+| Callee | Node Lambda `<function-name>` (working name `mdoc-issuer-<environment>`, fixed per environment, D11) |
 | Transport | AWS SDK `LambdaClient.invoke`, `InvocationType=RequestResponse`, payload is the JSON request body in UTF-8 (D2). No API Gateway, no Function URL |
 | Scope | `SIMPLE_MDOC` only. The Lambda rejects any other `docType` |
 | Request and response | JSON, versioned by `schemaVersion` (D12). Section 4 and 5 |
@@ -44,7 +44,7 @@ A developer on either side should be able to code against this file alone. Names
 - Check order: `schemaVersion` is read first, before any other validation, so that a request in another version never produces confusing field errors.
 - Mismatch handling:
   - The `schemaVersion` is missing, not an integer, or not in the supported set: the Lambda returns `error.code = "SCHEMA_VERSION_UNSUPPORTED"`, `retryable: false`, and `error.supportedVersions: [..]`. It does not build anything.
-  - The CRI treats this as non-retryable, throws `MdocException` (which `CredentialService` already catches and turns into `CredentialServiceException`, see 08 section 2.1), logs the code and the supported versions, and does not fall back (D10). The way back is the flag, `MDOC_BUILDER_LAMBDA_ENABLED=false`.
+  - The CRI treats this as non-retryable, throws `MdocException` (which `CredentialService` already catches and turns into `CredentialServiceException`, see 08 section 2.1), logs the code and the supported versions, and does not fall back (D10). The way back is the flag, `MDOC_ISSUER_LAMBDA_ENABLED=false`.
   - A response whose `schemaVersion` the CRI does not understand is treated the same way, as a non-retryable failure.
 - Deployment order for a version change: deploy the Lambda supporting both versions N and N+1 first, then the CRI sending N+1, then (later) remove N. Never deploy a CRI that sends a version no deployed Lambda supports, in any environment. This ordering goes into the rollout steps in `11-implementation-outline.md`.
 - Because the CRI and Lambda are separate pipelines, a deployment that violates the order fails closed: every SIMPLE_MDOC issuance fails with `SCHEMA_VERSION_UNSUPPORTED` until fixed or the flag is turned off.
@@ -209,7 +209,7 @@ Success:
   "schemaVersion": 1,
   "status": "OK",
   "credential": "<Base64URL, no padding>",
-  "meta": { "builderVersion": "<lambda version>", "libraryVersion": "<mdoc builder version>" }
+  "meta": { "issuerVersion": "<lambda version>", "libraryVersion": "<mdoc builder library version>" }
 }
 ```
 
@@ -226,7 +226,7 @@ Failure:
     "violations": [ { "field": "document.portrait", "message": "must not be empty" } ],
     "supportedVersions": [1]
   },
-  "meta": { "builderVersion": "...", "libraryVersion": "..." }
+  "meta": { "issuerVersion": "...", "libraryVersion": "..." }
 }
 ```
 
@@ -315,7 +315,7 @@ Not in the response: whether the failure was a throttle at the Lambda service la
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "builderVersion": { "type": "string" },
+        "issuerVersion": { "type": "string" },
         "libraryVersion": { "type": "string" }
       }
     }
@@ -331,8 +331,8 @@ Configuration (env vars, working names):
 
 | Variable | Meaning | Default |
 |---|---|---|
-| `MDOC_BUILDER_LAMBDA_ENABLED` | The flag from D1. `true` sends SIMPLE_MDOC builds to the Lambda | `false` (and `false` in local and CI) |
-| `MDOC_BUILDER_LAMBDA_FUNCTION_ARN` | Built in the CRI template from the fixed function name, region and account (D11, R6), for example `!Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:<function-name>` | none. Required when the flag is on, and startup fails if it is on and this is missing |
+| `MDOC_ISSUER_LAMBDA_ENABLED` | The flag from D1. `true` sends SIMPLE_MDOC builds to the Lambda | `false` (and `false` in local and CI) |
+| `MDOC_ISSUER_LAMBDA_FUNCTION_ARN` | Built in the CRI template from the fixed function name, region and account (D11, R6), for example `!Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:<function-name>` | none. Required when the flag is on, and startup fails if it is on and this is missing |
 
 Invocation:
 - `LambdaClient` with the settings in section 7. `FunctionName` is the ARN. The ECS task role needs `lambda:InvokeFunction` on that ARN only (D2, Task 7).
@@ -419,7 +419,7 @@ Request (abridged):
 Success response:
 
 ```json
-{ "schemaVersion": 1, "status": "OK", "credential": "o2ZuYW1lU3BhY2Vz...", "meta": { "builderVersion": "0.0.1", "libraryVersion": "0.2.0" } }
+{ "schemaVersion": 1, "status": "OK", "credential": "o2ZuYW1lU3BhY2Vz...", "meta": { "issuerVersion": "0.0.1", "libraryVersion": "0.2.0" } }
 ```
 
 Validation failure:

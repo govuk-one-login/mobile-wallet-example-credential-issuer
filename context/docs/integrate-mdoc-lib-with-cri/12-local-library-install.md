@@ -3,7 +3,7 @@
 Status: Draft (Task 3A). Decision D9 is the input. Findings marked "tested" were run in a throwaway directory outside any repo (deleted afterwards) with Node 22.23.2, npm 10.9.8 and esbuild 0.28.2 (the version in `document-signing-certificate-issuer`). Findings marked "not tested" were read from config only.
 Depends on checklist results: yes, for the manual dev deploy rules in section 5a (code signing, deploy permissions and which stack to target; checklist items to be written in Task 9).
 
-The Lambda directory name is not fixed yet. This document uses `<lambda-dir>` and the working name `mdoc-builder-lambda`. Task 5 and 6 settle it.
+The Lambda is named `mdoc-issuer` (user decision D15). Its directory is `mdoc-issuer/` and this document still writes `<lambda-dir>` for it.
 
 ## 1. Goal
 
@@ -98,7 +98,7 @@ Layers, in order of strength. Layer 1 is the design (nothing to leak). Layers 2 
    - repo: local
      hooks:
        - id: mdoc-lambda-no-local-library
-         name: mdoc builder Lambda - no local library references
+         name: mdoc issuer Lambda - no local library references
          language: system
          entry: bash .github/scripts/check-no-local-library-refs.sh
          files: ^<lambda-dir>/(package\.json|package-lock\.json)$
@@ -134,11 +134,11 @@ The user allows deploying a locally built Lambda to dev by hand. Because that co
 
 1. Dev account only. Never build, staging or integration. Those only receive what the pipeline builds from main.
 2. Two ways to do it, in order of preference:
-   - Personal stack (preferred): `sam deploy --stack-name <your-initials>-mdoc-builder-dev` with a different function name and role name from the fixed ones in D4 and D11. It cannot disturb the pipeline-owned stack, and the CRI keeps calling the fixed function. To try it from the CRI, point the dev CRI's function ARN configuration at the personal function for the duration of the test, which is a manual change to a dev environment variable and must be put back.
+   - Personal stack (preferred): `sam deploy --stack-name <your-initials>-mdoc-issuer-dev` with a different function name and role name from the fixed ones in D4 and D11. It cannot disturb the pipeline-owned stack, and the CRI keeps calling the fixed function. To try it from the CRI, point the dev CRI's function ARN configuration at the personal function for the duration of the test, which is a manual change to a dev environment variable and must be put back.
    - The pipeline-owned stack (allowed, with care): deploying over the fixed function replaces the pipeline's version. The next pipeline run overwrites it, which is also the revert. Do this only when the test needs the fixed function name, and tell the team, because other dev users of the CRI will hit your build.
 3. Record what was deployed. Before deploying run `lib:info` (section 6) and keep the output with the deploy note. Tag the function with the library commit if a tag mechanism is available (to be settled in the implementation phase).
 4. Never commit while local references are in place, and run the guard script (section 5) before every commit, as for all work.
-5. Set the CRI flag `MDOC_BUILDER_LAMBDA_ENABLED` for dev only, per the rollout plan (Task 8), and switch it back when the test is finished.
+5. Set the CRI flag `MDOC_ISSUER_LAMBDA_ENABLED` for dev only, per the rollout plan (Task 8), and switch it back when the test is finished.
 6. Before a manual deploy is relied on, check these (to go into `09-aws-verification-checklist.md` in Task 9, none verified):
    - Does the dev account's Lambda code signing config (copied from `document-signing-certificate-issuer`, D6) reject an unsigned artifact from a laptop? If it enforces signing, a manual deploy needs a signing profile or a different route, and this decision's practical value changes.
    - Which IAM role or permission set allows a developer to run `cloudformation` and `lambda` deploy actions in dev, and does the permissions boundary or an SCP block creating the fixed-name role (D4) from outside the pipeline?
@@ -210,6 +210,6 @@ If the library change should be tried first in a deployed environment: publish t
 |---|---|---|---|
 | OQ-12.1 | Closed: manual dev deploy allowed (D13). Follow-ups in 5a: do the dev account permissions, the code-signing config and the pipeline-owned stack allow a laptop `sam deploy`? (checklist items) | Implementer, AWS access | Rollout rules |
 | OQ-12.2 | `jest`, `tsc` and `sam build` against a symlinked library were not run (no Lambda project exists). Confirm in the implementation phase | Implementer | Implementation phase 1 |
-| OQ-12.3 | Name of the Lambda directory, and the exact quoting of the `lib:local:packed` script | Task 5 and 6 | Guard hook path |
+| OQ-12.3 | The directory name is closed (`mdoc-issuer`, D15). Still open: the exact quoting of the `lib:local:packed` script | Implementer | None |
 | OQ-12.4 | Whether the library's release process supports a pre-release or tagged build for early testing in a deployed environment | Library maintainers | Optional |
 | OQ-12.5 | Node 26 behaviour of the library and the Lambda's `engines` range (the sibling range excludes 26) | Implementer, Task 5 | Implementation phase 1 |
