@@ -332,6 +332,7 @@ Configuration (env vars, working names):
 | Variable | Meaning | Default |
 |---|---|---|
 | `MDOC_ISSUER_LAMBDA_ENABLED` | The flag from D1. `true` sends SIMPLE_MDOC builds to the Lambda | `false` (and `false` in local and CI) |
+| `LAMBDA_ENDPOINT` | Local development only: endpoint override for the `LambdaClient`, used when `ENVIRONMENT` is `local` or `ci`, default `http://localhost:3002` (`07` section 7) | not set in deployed environments |
 | `MDOC_ISSUER_LAMBDA_FUNCTION_ARN` | Built in the CRI template from the fixed function name, region and account (D11, R6), for example `!Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:<function-name>` | none. Required when the flag is on, and startup fails if it is on and this is missing |
 
 Invocation:

@@ -223,6 +223,7 @@ These must hold, and each is cheap to check mechanically.
 | N8 | `allowed_services` includes `Lambda` and `EC2` wherever the pipeline deploys the template. Staging had no `Lambda` entry before this work (D5) | Read `sam-pipelines.tfvars` |
 | N9 | Region is `eu-west-2` everywhere | Read |
 | N10 | The tfvars names `sam_stack_name = "wallet-mdoc-issuer"` and `truncated_pl_stack_name = "mdoc-issuer"` are the same in all four environment files | Read |
+| N11 | No deployed template sets `MDOC_ISSUER_LOCAL`, `LOCAL_KMS_ENDPOINT` or `LAMBDA_ENDPOINT` (the local-only variables of `07` section 7) | grep of both templates, and a Lambda unit test that the handler ignores `LOCAL_KMS_ENDPOINT` unless `MDOC_ISSUER_LOCAL=true` |
 
 ## 9. Deployment order
 
