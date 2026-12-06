@@ -100,7 +100,7 @@ New, found by this task:
 - Local development: the Java defaults point at localstack (`KMS_ENDPOINT` `http://localhost:4559`). With the flag off, nothing changes. Task 8 decides whether a Lambda stub is needed.
 - Not read in Task 2: the ECS request timeout and any Dropwizard timeout config (Task 8), the CRI `template.yaml` for env vars and task role (Tasks 6 and 7), and existing Java tests for golden bytes. `src/test` was not scanned.
 
-### 2.6 Decision D8: structural matching replaces byte-level matching (DECIDED)
+### 2.6 Decision D8: structural matching replaces byte-level matching (DECIDED; nice-to-have, lower priority)
 
 Exact byte equality with the Java output is not achievable:
 1. MSO key order differs (N1). The library fixes the order, and changing Java would change production bytes.
@@ -108,13 +108,13 @@ Exact byte equality with the Java output is not achievable:
 3. `deviceKeyInfo` differs until Java removes `keyAuthorizations` (E13).
 4. ECDSA signatures are randomised.
 
-Decision (user, after Task 2): drop byte-level matching. The gate before the dev rollout is a structural equivalence test (former option A). Task 8 designs it in full. The requirements it must meet:
+Decision (user, after Task 2): drop byte-level matching and use structural matching (former option A). The user then ranked it NICE-TO-HAVE, LOWER PRIORITY: it is not a gate before the dev rollout and blocks nothing. Task 8 documents it as an optional section and the implementation outline places it after the core phases. If built, it should be a long-lived contract test (shared fixtures, one Java test and one Lambda test checking the same committed normalised expected form, kept while both builders exist), plus a one-off dev smoke check that is part of rollout, not of this item. Without it, equivalence rests on the library's own tests, the dev smoke check and review of the 2.3 table. The requirements it must meet:
 - Build the same SimpleDocument, device key, status list entry and TTL through the Java builder and the Lambda, with a fixed clock and the same signing key.
 - Decode both outputs as CBOR. Unwrap the tag 24 `IssuerSignedItem`s and the MSO.
 - Compare as data, not bytes: namespaces (as a set), and per namespace the set of `(elementIdentifier, elementValue, CBOR tag)` including tag 1004 on dates and byte-string type for the portrait; MSO `version`, `digestAlgorithm`, `docType`, `deviceKeyInfo.deviceKey` (COSE key), `validityInfo` (given the fixed clock), `status.status_list`; protected header, unprotected header (`x5chain` is the same leaf certificate) and the `Sig_Structure` layout.
 - Normalise or ignore: `digestID`, `random`, map key order, namespace order, digest order, `keyAuthorizations` (until Java removes it), and the signature bytes.
 - Verify on BOTH outputs: every `valueDigests` entry equals SHA-256 of the corresponding tag 24 item bytes, and the COSE_Sign1 signature verifies against the certificate's public key (this replaces byte-matching of the signed content).
-- Not covered by this gate, and covered by the library's own tests instead: exact byte layout of each CBOR element.
+- Not covered by this test, and covered by the library's own tests instead: exact byte layout of each CBOR element.
 
 Options B and C (partial byte matching, changing the library) are not pursued. The risk register (Task 10) records only the residual risk: a difference in the normalised list could hide a real defect, so the list must be reviewed with the test.
 
