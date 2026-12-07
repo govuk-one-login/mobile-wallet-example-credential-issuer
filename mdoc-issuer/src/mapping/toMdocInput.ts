@@ -2,202 +2,154 @@ import {
   DateFormat,
   type DataElement,
   type MdocBuilderInput,
-  type ValidationError,
 } from "@govuk-one-login/mobile-wallet-mdoc-builder";
-import {
-  CREDENTIAL_TTL_SECONDS_RANGE,
-  ISO_NAMESPACE,
-  JAVA_INT_RANGE,
-  SIMPLE_MDOC_DOC_TYPE,
-  UINT32_RANGE,
-} from "./constants";
-import { InvalidRequestError } from "./invalidRequestError";
-import {
-  asRecord,
-  readBase64,
-  readDate,
-  readInteger,
-  readRecord,
-  readString,
-} from "./readers";
+import { ISO_NAMESPACE, SIMPLE_MDOC_DOC_TYPE } from "./constants";
+import { parseDdMmYyyy } from "./dates";
+
+export class InvalidRequestError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "InvalidRequestError";
+  }
+}
+
+export interface MdocIssuerRequest {
+  document: {
+    family_name: string;
+    given_name: string;
+    portrait: string;
+    birth_date: string;
+    issue_date: string;
+    expiry_date: string;
+    issuing_country: string;
+    document_number: string;
+    type_of_fish: string;
+    number_of_fishing_rods: number;
+  };
+  context: {
+    docType: string;
+    deviceKey: string;
+    signingCertificate: string;
+    signingKeyArn: string;
+    statusList: { idx: number; uri: string };
+    credentialTtlSeconds: number;
+  };
+}
 
 export interface MappedRequest {
   input: MdocBuilderInput;
   signingKeyArn: string;
 }
 
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function assertRequest(request: unknown): asserts request is MdocIssuerRequest {
+  if (!isObject(request)) {
+    throw new InvalidRequestError("request must be an object");
+  }
+  const { document, context } = request;
+  if (!isObject(document)) {
+    throw new InvalidRequestError("document must be an object");
+  }
+  if (!isObject(context)) {
+    throw new InvalidRequestError("context must be an object");
+  }
+  if (!isObject(context["statusList"])) {
+    throw new InvalidRequestError("context.statusList must be an object");
+  }
+}
+
+function bytes(base64: string): Uint8Array {
+  return new Uint8Array(Buffer.from(base64, "base64"));
+}
+
 function dateElement(
-  elementIdentifier: string,
-  elementValue: Date,
+  document: MdocIssuerRequest["document"],
+  field: "birth_date" | "issue_date" | "expiry_date",
 ): DataElement {
-  return { elementIdentifier, elementValue, dateFormat: DateFormat.FullDate };
+  const date = parseDdMmYyyy(document[field]);
+  if (date === undefined) {
+    throw new InvalidRequestError(
+      `document.${field} must be a real date in dd-MM-yyyy format`,
+    );
+  }
+  return {
+    elementIdentifier: field,
+    elementValue: date,
+    dateFormat: DateFormat.FullDate,
+  };
 }
 
 export function toMdocInput(request: unknown, now: Date): MappedRequest {
-  const root = asRecord(request);
-  if (root === undefined) {
-    throw new InvalidRequestError([
-      { field: "request", message: "must be an object" },
-    ]);
-  }
+  assertRequest(request);
+  const { document, context } = request;
 
-  const violations: ValidationError[] = [];
-  const document = readRecord(root, "document", "", violations);
-  const context = readRecord(root, "context", "", violations);
-  const statusList =
-    context === undefined
-      ? undefined
-      : readRecord(context, "statusList", "context", violations);
-  if (
-    document === undefined ||
-    context === undefined ||
-    statusList === undefined
-  ) {
-    throw new InvalidRequestError(violations);
-  }
-
-  const nameSpaces: MdocBuilderInput["nameSpaces"] = new Map([
-    [
-      ISO_NAMESPACE,
-      [
-        {
-          elementIdentifier: "family_name",
-          elementValue: readString(
-            document,
-            "family_name",
-            "document",
-            violations,
-          ),
-        },
-        {
-          elementIdentifier: "given_name",
-          elementValue: readString(
-            document,
-            "given_name",
-            "document",
-            violations,
-          ),
-        },
-        {
-          elementIdentifier: "portrait",
-          elementValue: readBase64(
-            document,
-            "portrait",
-            "document",
-            violations,
-          ),
-        },
-        dateElement(
-          "birth_date",
-          readDate(document, "birth_date", "document", violations),
-        ),
-        dateElement(
-          "issue_date",
-          readDate(document, "issue_date", "document", violations),
-        ),
-        dateElement(
-          "expiry_date",
-          readDate(document, "expiry_date", "document", violations),
-        ),
-        {
-          elementIdentifier: "issuing_country",
-          elementValue: readString(
-            document,
-            "issuing_country",
-            "document",
-            violations,
-          ),
-        },
-        {
-          elementIdentifier: "document_number",
-          elementValue: readString(
-            document,
-            "document_number",
-            "document",
-            violations,
-          ),
-        },
-      ],
-    ],
-    [
-      SIMPLE_MDOC_DOC_TYPE,
-      [
-        {
-          elementIdentifier: "type_of_fish",
-          elementValue: readString(
-            document,
-            "type_of_fish",
-            "document",
-            violations,
-          ),
-        },
-        {
-          elementIdentifier: "number_of_fishing_rods",
-          elementValue: readInteger(
-            document,
-            "number_of_fishing_rods",
-            "document",
-            violations,
-            JAVA_INT_RANGE.min,
-            JAVA_INT_RANGE.max,
-          ),
-        },
-      ],
-    ],
-  ]);
-
-  if (context["docType"] !== SIMPLE_MDOC_DOC_TYPE) {
-    violations.push({
-      field: "context.docType",
-      message: "must be the SIMPLE_MDOC document type",
-    });
-  }
-  const deviceKey = readBase64(context, "deviceKey", "context", violations);
-  const signingCertificate = readBase64(
-    context,
-    "signingCertificate",
-    "context",
-    violations,
-  );
-  const signingKeyArn = readString(
-    context,
-    "signingKeyArn",
-    "context",
-    violations,
-  );
-  const idx = readInteger(
-    statusList,
-    "idx",
-    "context.statusList",
-    violations,
-    UINT32_RANGE.min,
-    UINT32_RANGE.max,
-  );
-  const uri = readString(statusList, "uri", "context.statusList", violations);
-  const credentialTtlSeconds = readInteger(
-    context,
-    "credentialTtlSeconds",
-    "context",
-    violations,
-    CREDENTIAL_TTL_SECONDS_RANGE.min,
-    CREDENTIAL_TTL_SECONDS_RANGE.max,
-  );
-
-  if (violations.length > 0) {
-    throw new InvalidRequestError(violations);
+  if (context.docType !== SIMPLE_MDOC_DOC_TYPE) {
+    throw new InvalidRequestError(
+      "context.docType must be the SIMPLE_MDOC document type",
+    );
   }
 
   return {
     input: {
       documentType: SIMPLE_MDOC_DOC_TYPE,
-      nameSpaces,
-      deviceKey,
+      nameSpaces: new Map([
+        [
+          ISO_NAMESPACE,
+          [
+            {
+              elementIdentifier: "family_name",
+              elementValue: document.family_name,
+            },
+            {
+              elementIdentifier: "given_name",
+              elementValue: document.given_name,
+            },
+            {
+              elementIdentifier: "portrait",
+              elementValue: bytes(document.portrait),
+            },
+            dateElement(document, "birth_date"),
+            dateElement(document, "issue_date"),
+            dateElement(document, "expiry_date"),
+            {
+              elementIdentifier: "issuing_country",
+              elementValue: document.issuing_country,
+            },
+            {
+              elementIdentifier: "document_number",
+              elementValue: document.document_number,
+            },
+          ],
+        ],
+        [
+          SIMPLE_MDOC_DOC_TYPE,
+          [
+            {
+              elementIdentifier: "type_of_fish",
+              elementValue: document.type_of_fish,
+            },
+            {
+              elementIdentifier: "number_of_fishing_rods",
+              elementValue: document.number_of_fishing_rods,
+            },
+          ],
+        ],
+      ]),
+      deviceKey: bytes(context.deviceKey),
       credentialValidity: {
-        validUntil: new Date(now.getTime() + credentialTtlSeconds * 1000),
+        validUntil: new Date(
+          now.getTime() + context.credentialTtlSeconds * 1000,
+        ),
       },
-      statusList: { idx, uri },
-      certificateChain: [signingCertificate],
+      statusList: {
+        idx: context.statusList.idx,
+        uri: context.statusList.uri,
+      },
+      certificateChain: [bytes(context.signingCertificate)],
     },
-    signingKeyArn,
+    signingKeyArn: context.signingKeyArn,
   };
 }

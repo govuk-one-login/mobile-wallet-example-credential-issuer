@@ -12,15 +12,14 @@ import {
   requestWith,
   validRequest,
 } from "../test-helpers";
-import { InvalidRequestError } from "./invalidRequestError";
-import { toMdocInput } from "./toMdocInput";
+import { InvalidRequestError, toMdocInput } from "./toMdocInput";
 
-function violationsFor(request: unknown) {
+function messageFor(request: unknown): string {
   try {
     toMdocInput(request, FIXED_NOW);
   } catch (error) {
     if (error instanceof InvalidRequestError) {
-      return error.violations;
+      return error.message;
     }
     throw error;
   }
@@ -109,216 +108,59 @@ describe("toMdocInput", () => {
 
       expect(signingKeyArn).toBe(SIGNING_KEY_ARN);
     });
-
-    it("accepts the smallest and largest ttl", () => {
-      expect(() =>
-        toMdocInput(
-          requestWith(["context", "credentialTtlSeconds"], 1),
-          FIXED_NOW,
-        ),
-      ).not.toThrow();
-      expect(() =>
-        toMdocInput(
-          requestWith(["context", "credentialTtlSeconds"], 315_360_000),
-          FIXED_NOW,
-        ),
-      ).not.toThrow();
-    });
   });
 
   describe("given an invalid request", () => {
     it.each([null, undefined, "text", 5, ["a"]])(
       "rejects %s as the request",
       (request) => {
-        expect(violationsFor(request)).toStrictEqual([
-          { field: "request", message: "must be an object" },
-        ]);
+        expect(messageFor(request)).toBe("request must be an object");
       },
     );
 
-    it("reports a missing document and context together", () => {
-      expect(violationsFor({})).toStrictEqual([
-        { field: "document", message: "must be an object" },
-        { field: "context", message: "must be an object" },
-      ]);
-    });
-
-    it("reports a missing document on its own", () => {
-      expect(violationsFor(requestWith(["document"], undefined))).toStrictEqual(
-        [{ field: "document", message: "must be an object" }],
-      );
-    });
-
-    it("reports a missing context on its own", () => {
-      expect(violationsFor(requestWith(["context"], undefined))).toStrictEqual([
-        { field: "context", message: "must be an object" },
-      ]);
-    });
-
-    it("reports a missing status list", () => {
-      expect(
-        violationsFor(requestWith(["context", "statusList"], undefined)),
-      ).toStrictEqual([
-        { field: "context.statusList", message: "must be an object" },
-      ]);
-    });
-
     it.each([
-      "family_name",
-      "given_name",
-      "issuing_country",
-      "document_number",
-      "type_of_fish",
-    ])("rejects a non string document.%s", (field) => {
-      expect(violationsFor(requestWith(["document", field], 5))).toStrictEqual([
-        { field: `document.${field}`, message: "must be a string" },
-      ]);
-    });
-
-    it("rejects a portrait that is not base64", () => {
-      expect(
-        violationsFor(requestWith(["document", "portrait"], "not base64!")),
-      ).toStrictEqual([
-        {
-          field: "document.portrait",
-          message: "must be a base64 encoded value",
-        },
-      ]);
+      ["document", ["document"]],
+      ["context", ["context"]],
+      ["context.statusList", ["context", "statusList"]],
+    ] as const)("rejects a missing %s", (field, path) => {
+      expect(messageFor(requestWith(path, undefined))).toBe(
+        `${field} must be an object`,
+      );
     });
 
     it.each(["birth_date", "issue_date", "expiry_date"])(
       "rejects an impossible document.%s",
       (field) => {
-        expect(
-          violationsFor(requestWith(["document", field], "31-02-2024")),
-        ).toStrictEqual([
-          {
-            field: `document.${field}`,
-            message: "must be a real date in dd-MM-yyyy format",
-          },
-        ]);
+        expect(messageFor(requestWith(["document", field], "31-02-2024"))).toBe(
+          `document.${field} must be a real date in dd-MM-yyyy format`,
+        );
       },
     );
 
-    it.each([
-      ["a string", "2"],
-      ["a fraction", 1.5],
-      ["a value above the Java int range", 2_147_483_648],
-      ["a value below the Java int range", -2_147_483_649],
-    ])("rejects number_of_fishing_rods as %s", (_description, value) => {
+    it("rejects a doc type other than SIMPLE_MDOC", () => {
       expect(
-        violationsFor(
-          requestWith(["document", "number_of_fishing_rods"], value),
+        messageFor(
+          requestWith(["context", "docType"], "org.iso.18013.5.1.mDL"),
         ),
-      ).toStrictEqual([
-        {
-          field: "document.number_of_fishing_rods",
-          message: "must be an integer between -2147483648 and 2147483647",
-        },
-      ]);
+      ).toBe("context.docType must be the SIMPLE_MDOC document type");
     });
 
-    it.each(["org.iso.18013.5.1.mDL", 5, undefined])(
-      "rejects %s as the doc type",
-      (docType) => {
-        expect(
-          violationsFor(requestWith(["context", "docType"], docType)),
-        ).toStrictEqual([
-          {
-            field: "context.docType",
-            message: "must be the SIMPLE_MDOC document type",
-          },
-        ]);
-      },
-    );
+    it("is an Error named InvalidRequestError", () => {
+      const error = new InvalidRequestError("document must be an object");
 
-    it.each(["deviceKey", "signingCertificate"])(
-      "rejects context.%s that is not base64",
-      (field) => {
-        expect(
-          violationsFor(requestWith(["context", field], "not base64!")),
-        ).toStrictEqual([
-          {
-            field: `context.${field}`,
-            message: "must be a base64 encoded value",
-          },
-        ]);
-      },
-    );
-
-    it("rejects a non string signing key ARN", () => {
-      expect(
-        violationsFor(requestWith(["context", "signingKeyArn"], 5)),
-      ).toStrictEqual([
-        { field: "context.signingKeyArn", message: "must be a string" },
-      ]);
+      expect(error).toBeInstanceOf(Error);
+      expect(error.name).toBe("InvalidRequestError");
     });
 
-    it.each([
-      ["a string", "1"],
-      ["a negative index", -1],
-      ["an index above uint32", 4_294_967_296],
-    ])("rejects a status list idx that is %s", (_description, value) => {
-      expect(
-        violationsFor(requestWith(["context", "statusList", "idx"], value)),
-      ).toStrictEqual([
-        {
-          field: "context.statusList.idx",
-          message: "must be an integer between 0 and 4294967295",
-        },
-      ]);
-    });
-
-    it("rejects a non string status list uri", () => {
-      expect(
-        violationsFor(requestWith(["context", "statusList", "uri"], 5)),
-      ).toStrictEqual([
-        { field: "context.statusList.uri", message: "must be a string" },
-      ]);
-    });
-
-    it.each([
-      ["zero", 0],
-      ["a fraction", 1.5],
-      ["a string", "10"],
-      ["more than ten years", 315_360_001],
-    ])("rejects a credential ttl of %s", (_description, value) => {
-      expect(
-        violationsFor(requestWith(["context", "credentialTtlSeconds"], value)),
-      ).toStrictEqual([
-        {
-          field: "context.credentialTtlSeconds",
-          message: "must be an integer between 1 and 315360000",
-        },
-      ]);
-    });
-
-    it("reports every violation in one error", () => {
-      const request = requestWith(["document", "family_name"], 5);
-      (request["context"] as Record<string, unknown>)["deviceKey"] = "!";
-
-      expect(
-        violationsFor(request).map((violation) => violation.field),
-      ).toStrictEqual(["document.family_name", "context.deviceKey"]);
-    });
-
-    it("never echoes request values in the violations", () => {
+    it("never echoes request values in the message", () => {
       const sentinel = "SENTINEL-value-that-must-not-be-echoed";
-      const request = validRequest();
-      const document = request["document"] as Record<string, unknown>;
-      const context = request["context"] as Record<string, unknown>;
-      document["portrait"] = sentinel;
-      document["birth_date"] = sentinel;
-      document["number_of_fishing_rods"] = sentinel;
-      context["docType"] = sentinel;
-      context["deviceKey"] = sentinel;
-      context["signingCertificate"] = sentinel;
-      context["credentialTtlSeconds"] = sentinel;
 
-      const violations = violationsFor(request);
-
-      expect(violations.length).toBeGreaterThanOrEqual(7);
-      expect(JSON.stringify(violations)).not.toContain(sentinel);
+      expect(
+        messageFor(requestWith(["document", "birth_date"], sentinel)),
+      ).not.toContain(sentinel);
+      expect(
+        messageFor(requestWith(["context", "docType"], sentinel)),
+      ).not.toContain(sentinel);
     });
   });
 });

@@ -1,3 +1,7 @@
-export { toMdocInput, type MappedRequest } from "./toMdocInput";
-export { InvalidRequestError } from "./invalidRequestError";
+export {
+  toMdocInput,
+  InvalidRequestError,
+  type MappedRequest,
+  type MdocIssuerRequest,
+} from "./toMdocInput";
 export { SIMPLE_MDOC_DOC_TYPE } from "./constants";
