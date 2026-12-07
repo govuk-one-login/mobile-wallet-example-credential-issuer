@@ -3,13 +3,21 @@ package uk.gov.di.mobile.wallet.cri.credential.mdoc.simple_mdoc;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
+import software.amazon.awssdk.awscore.retry.AwsRetryStrategy;
 import software.amazon.awssdk.core.SdkBytes;
 import software.amazon.awssdk.core.exception.SdkException;
+import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.lambda.LambdaClient;
+import software.amazon.awssdk.services.lambda.LambdaClientBuilder;
 import software.amazon.awssdk.services.lambda.model.InvocationType;
 import software.amazon.awssdk.services.lambda.model.InvokeRequest;
 import software.amazon.awssdk.services.lambda.model.InvokeResponse;
 import uk.gov.di.mobile.wallet.cri.credential.mdoc.MdocException;
+import uk.gov.di.mobile.wallet.cri.services.ConfigurationService;
+
+import java.net.URI;
+import java.time.Duration;
 
 /**
  * Invokes the mdoc issuer Lambda. Exception messages never include the request, the response
@@ -23,6 +31,8 @@ public class MdocIssuerLambdaClient {
     @JsonIgnoreProperties(ignoreUnknown = true)
     private record ErrorBody(String message) {}
 
+    private static final Duration API_CALL_TIMEOUT = Duration.ofSeconds(15);
+
     private final LambdaClient lambdaClient;
     private final String functionName;
     private final ObjectMapper mapper = new ObjectMapper();
@@ -30,6 +40,26 @@ public class MdocIssuerLambdaClient {
     public MdocIssuerLambdaClient(LambdaClient lambdaClient, String functionName) {
         this.lambdaClient = lambdaClient;
         this.functionName = functionName;
+    }
+
+    /**
+     * Creates the Lambda client. Retries are off and the timeout is explicit, so a failure surfaces
+     * once and quickly. The timeout allows for a {@code sam local} cold start.
+     */
+    public static LambdaClient getClient(ConfigurationService configurationService) {
+        String environment = configurationService.getEnvironment();
+        LambdaClientBuilder builder =
+                LambdaClient.builder()
+                        .region(Region.of(configurationService.getAwsRegion()))
+                        .credentialsProvider(DefaultCredentialsProvider.builder().build())
+                        .overrideConfiguration(
+                                config ->
+                                        config.apiCallTimeout(API_CALL_TIMEOUT)
+                                                .retryStrategy(AwsRetryStrategy.doNotRetry()));
+        if (environment.equals("local") || environment.equals("ci")) {
+            builder.endpointOverride(URI.create(configurationService.getLambdaEndpoint()));
+        }
+        return builder.build();
     }
 
     public String issue(MdocIssuerRequest request) {
