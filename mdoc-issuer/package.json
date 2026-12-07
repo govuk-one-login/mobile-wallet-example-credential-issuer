@@ -1,0 +1,33 @@
+{
+  "name": "mdoc-issuer",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Lambda that builds SIMPLE_MDOC credentials for the example credential issuer",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "test:cov": "vitest run --coverage",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "tsc --noEmit",
+    "verify": "npm run lint && npm run format:check && npm run typecheck && npm run test:cov"
+  },
+  "dependencies": {
+    "@govuk-one-login/mobile-wallet-mdoc-builder": "0.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "@vitest/coverage-v8": "5.1.2",
+    "cbor2": "2.4.2",
+    "eslint": "10.15.0",
+    "prettier": "3.10.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.73.0",
+    "vitest": "5.1.2"
+  }
+}
