@@ -13,7 +13,7 @@ import {
 } from "../test-helpers";
 import { toMdocInput } from "./toMdocInput";
 
-const fakeSigner = () => Promise.resolve(randomBytes(64));
+const fakeSigner = () => Promise.resolve(new Uint8Array(randomBytes(64)));
 
 describe("toMdocInput with the real mdoc builder", () => {
   it("produces input that the library builds into a decodable mdoc", async () => {
