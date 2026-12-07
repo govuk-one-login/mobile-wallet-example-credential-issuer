@@ -4,3 +4,4 @@ coverage/
 samconfig.toml
 *.pem
 .local-library-info
+.verify/

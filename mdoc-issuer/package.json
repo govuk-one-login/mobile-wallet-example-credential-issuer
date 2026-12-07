@@ -15,7 +15,13 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "tsc --noEmit",
-    "verify": "npm run lint && npm run format:check && npm run typecheck && npm run test:cov"
+    "verify": "npm run lint && npm run format:check && npm run typecheck && npm run test:cov",
+    "checkov": "checkov --file ./template.yaml",
+    "local:build": "sam build",
+    "local:start": "sam local start-lambda --region eu-west-2 --env-vars local/env.json --parameter-overrides DocumentSigningKeyArn=arn:aws:kms:eu-west-2:000000000000:key/1291b7bc-3d2c-47f0-a52a-cb6cb0fba6b4",
+    "local:invoke": "mkdir -p .verify && AWS_ACCESS_KEY_ID=local AWS_SECRET_ACCESS_KEY=local aws lambda invoke --endpoint-url http://127.0.0.1:3001 --region eu-west-2 --function-name MdocIssuerFunction --cli-binary-format raw-in-base64-out --payload file://local/sample-request.json .verify/response.json",
+    "verify:credential": "esbuild scripts/verifyCredential.ts --bundle --platform=node --format=esm --packages=external --outfile=.verify/verifyCredential.mjs --log-level=warning && node .verify/verifyCredential.mjs",
+    "local:check": "npm run local:invoke && npm run verify:credential -- .verify/response.json local/sample-request.json"
   },
   "dependencies": {
     "@aws-sdk/client-kms": "3.1185.0",
@@ -27,10 +33,12 @@
     "aws-sdk-client-mock": "4.1.0",
     "aws-sdk-client-mock-vitest": "8.0.0",
     "cbor2": "2.4.2",
+    "esbuild": "0.28.2",
     "eslint": "10.15.0",
     "prettier": "3.10.1",
     "typescript": "6.0.3",
     "typescript-eslint": "8.73.0",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "yaml": "2.9.1"
   }
 }

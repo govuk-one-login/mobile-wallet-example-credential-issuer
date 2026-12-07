@@ -1,4 +1,5 @@
 import { generateKeyPairSync } from "node:crypto";
+import { createSelfSignedCertificate } from "./selfSignedCertificate";
 
 export const DOC_TYPE =
   "uk.gov.account.wallet-onboarding.example-credential-issuer.simplemdoc.1";
@@ -20,23 +21,17 @@ export const DEVICE_KEY_BYTES = new Uint8Array(
   }),
 );
 
-// Document signing certificate from example-credential-issuer/localAws/provision.sh
-export const CERTIFICATE_BASE64 = [
-  "MIIBujCCAV+gAwIBAgIUXhYiEGtTIXDrwWCNwdUJXcWw1jMwCgYIKoZIzj0EAwIw",
-  "QTELMAkGA1UEBhMCR0IxMjAwBgNVBAMMKW1ETCBFeGFtcGxlIElBQ0EgUm9vdCAt",
-  "IExPQ0FMIGVudmlyb25tZW50MCAXDTI2MDkwODIwMDM1OVoYDzIxMzYwMzE1MjAw",
-  "MzU5WjAyMQswCQYDVQQGEwJHQjEjMCEGA1UEAwwaRXhhbXBsZSBJc3N1ZXIgRFND",
-  "IChMT0NBTCkwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAT40qLhClhX9q+pMUWi",
-  "V1EhgRlpGAoX+q/7Emx6TrcSHZwqf3bbOUkePYqCXNKUubjf0F8VgYNhV63pbumS",
-  "8hh+o0IwQDAdBgNVHQ4EFgQUUEFaKCPaFeO4k2J0HFMU+8bHM4swHwYDVR0jBBgw",
-  "FoAU8a3zT5qMoVmtvIxRdOxibeMTCfwwCgYIKoZIzj0EAwIDSQAwRgIhAKeIMDWJ",
-  "aF8YmAsH6sALj3t1+yfry37Ylc/pVf53w5F1AiEAwMtpQcdDtR8bLUMyYHcV5GsR",
-  "G+yi4Szy8mU9iCBIkjo=",
-].join("");
+/** The key pair behind CERTIFICATE_BYTES, generated per test run. */
+export const TEST_SIGNING_KEY_PAIR = generateKeyPairSync("ec", {
+  namedCurve: "P-256",
+});
 
-export const CERTIFICATE_BYTES = new Uint8Array(
-  Buffer.from(CERTIFICATE_BASE64, "base64"),
+export const CERTIFICATE_BYTES = createSelfSignedCertificate(
+  TEST_SIGNING_KEY_PAIR.privateKey,
+  TEST_SIGNING_KEY_PAIR.publicKey,
 );
+export const CERTIFICATE_BASE64 =
+  Buffer.from(CERTIFICATE_BYTES).toString("base64");
 
 export type Json = Record<string, unknown>;
 

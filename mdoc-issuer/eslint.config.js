@@ -3,7 +3,7 @@ import { defineConfig } from "eslint/config";
 
 export default defineConfig([
   {
-    ignores: [".aws-sam/", "node_modules/", "coverage/"],
+    ignores: [".aws-sam/", ".verify/", "node_modules/", "coverage/"],
   },
   {
     files: ["**/*.ts"],

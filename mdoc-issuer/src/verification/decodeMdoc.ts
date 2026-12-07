@@ -15,8 +15,15 @@ export interface DecodedMdoc {
   coseSign1: CoseSign1;
 }
 
+const X5CHAIN_HEADER = 33;
+
 function asRecord(value: unknown): Json {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+  if (
+    typeof value !== "object" ||
+    value === null ||
+    Array.isArray(value) ||
+    value instanceof Tag
+  ) {
     throw new Error("expected a CBOR map");
   }
   return value as Json;
@@ -38,16 +45,13 @@ function asBytes(value: unknown): Uint8Array {
 
 function unwrapEmbeddedCbor(value: unknown): unknown {
   let current = value;
-  while (
-    current instanceof Tag &&
-    current.tag === 24 &&
-    current.contents instanceof Uint8Array
-  ) {
-    current = decode(current.contents);
+  while (current instanceof Tag && current.tag === 24) {
+    current = decode(asBytes(current.contents));
   }
   return current;
 }
 
+/** Decodes an IssuerSigned mdoc for verification and tests. Does not verify it. */
 export function decodeMdoc(bytes: Uint8Array): DecodedMdoc {
   const issuerSigned = asRecord(decode(bytes));
   const nameSpaces = asRecord(issuerSigned["nameSpaces"]);
@@ -66,7 +70,10 @@ export function decodeMdoc(bytes: Uint8Array): DecodedMdoc {
   const [protectedHeader, unprotected, payload, signature] = asArray(
     issuerSigned["issuerAuth"],
   );
-  const x5chain = (unprotected as Map<number, Uint8Array>).get(33);
+  const x5chain =
+    unprotected instanceof Map
+      ? (unprotected.get(X5CHAIN_HEADER) as Uint8Array | undefined)
+      : undefined;
   if (x5chain === undefined) {
     throw new Error("x5chain missing from issuerAuth");
   }

@@ -11,5 +11,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "exclude": ["node_modules", ".aws-sam", "coverage"]
+  "exclude": ["node_modules", ".aws-sam", ".verify", "coverage"]
 }

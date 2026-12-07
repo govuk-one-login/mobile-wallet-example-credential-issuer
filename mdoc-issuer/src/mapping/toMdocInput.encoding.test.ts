@@ -8,9 +8,9 @@ import {
   ISO_NAMESPACE,
   PORTRAIT_BYTES,
   STATUS_LIST_URI,
-  decodeMdoc,
   validRequest,
 } from "../test-helpers";
+import { decodeMdoc } from "../verification";
 import { toMdocInput } from "./toMdocInput";
 
 const fakeSigner = () => Promise.resolve(new Uint8Array(randomBytes(64)));

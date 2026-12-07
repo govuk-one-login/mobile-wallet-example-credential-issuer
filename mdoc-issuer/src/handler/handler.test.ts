@@ -16,11 +16,10 @@ import {
   DOC_TYPE,
   SIGNING_KEY_ARN,
   createTestSigner,
-  decodeMdoc,
   requestWith,
   validRequest,
-  verifyCoseSignature,
 } from "../test-helpers";
+import { decodeMdoc, verifyCoseSignature } from "../verification";
 import { createHandler } from "./handler";
 
 const SENTINEL = "SENTINEL-value-that-must-not-be-logged";
