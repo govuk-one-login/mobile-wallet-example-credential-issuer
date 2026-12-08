@@ -5,7 +5,6 @@
 #
 # NOTE: this script does NOT run the test harness (scope change). It only creates a document and fetches a credential
 # offer for the mDL (mdoc) credential, and prints the offer. Exits non-zero if either step fails.
-# See docs/pipeline-test-harness-context.md ("Reintegrating the test harness") for how to put the harness run back.
 #
 # Configuration comes from the CRI stack outputs, which the pipeline passes in as CFN_<OutputName>:
 #   CFN_CredIssuerFriendlyUrl         CRI host (bare host or URL)    -> CRI_URL

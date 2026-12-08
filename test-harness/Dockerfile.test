@@ -1,7 +1,6 @@
 # Pipeline test container. It creates a credential offer against the deployed example credential issuer
 # (run-pipeline-tests.sh), then runs a Jest test inside the container that checks the script output contains a valid
-# credential offer (credential-offer-output.test.ts). It does NOT run the test harness (scope change). To reintegrate
-# the harness, see docs/pipeline-test-harness-context.md ("Reintegrating the test harness").
+# credential offer (credential-offer-output.test.ts). It does NOT run the test harness (scope change).
 #
 # Build context: this directory (test-harness).
 #   docker build -f Dockerfile.test -t example-cri-harness-test .
