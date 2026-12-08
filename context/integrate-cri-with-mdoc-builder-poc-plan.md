@@ -103,11 +103,14 @@ Suggested commit message (do NOT commit): `docs(mdoc-issuer): add local tooling 
 - Demo (Stage 1 acceptance): a credential issued by the CRI and built by the Lambda passes content and COSE signature checks; flag-off still works.
 - STOP. Suggested commit message (do NOT commit): `docs(mdoc-issuer): add local end-to-end runbook`
 
-## Stage 2: manual deploy to dev (OUTLINE ONLY; detail after Stage 1 sign-off)
-- Task 7: Pre-checks by a human with dev access (the agent writes the checklist, runs no AWS commands): `nodejs26.x` in eu-west-2; code signing config and permissions boundary behaviour for a manual `sam deploy`; dev VPC Lambda and KMS interface endpoints; whether the dev ECS task can reach the Lambda; the cross-account `kms:Sign` grant from the Lambda execution role to the build-account doc-signing key (899032468188) (needs a one-off key policy change in the build account); confirm VpcConfig handling.
-- Task 8: Manual `sam deploy` to dev (personal stack preferred per `12-local-library-install.md` 5a), direct `aws lambda invoke` smoke test, `verify:credential` against the real certificate.
-- Task 9: Set CRI flag and function name in dev and add `lambda:InvokeFunction` for `WalletBEECSTaskRole` (small manual/minimal template change), issue a credential end to end in dev and verify. Rollback: turn the flag off.
-- Out of scope: pipelines, tfvars, promotion to other environments, CI workflow changes.
+## Stage 2: manual deploy to dev
+Objective: issue a SIMPLE_MDOC credential through the example CRI in dev, built and signed by the `mdoc-issuer` Lambda with the build-account key. The wallet's IACA root check should pass.
+
+Superseded outline (Tasks 7 to 9). The plan is now `context/deploy-mdoc-issuer-lambda-dev.md` and the human checklist is `mdoc-issuer/docs/dev-deployment-checklist.md`. In short:
+- Lambda: manual `sam deploy` to dev as a custom stack with `NameSuffix=-poc` (function `mdoc-issuer-dev-poc`, role `mdoc-issuer-dev-poc-lambda-role`), no VPC.
+- Key access: statement `AllowMdocIssuerLambdaToSign` in the build key policy, deployed by the build `wallet-doc-sign-cert` pipeline after merge to main.
+- CRI: flag, function name and `lambda:InvokeFunction` in `example-credential-issuer/deploy/template.yaml`, deployed to dev with `dev-deploy.yml` from the branch. Rollback: deploy `main`.
+- Out of scope: pipelines, tfvars, promotion to other environments, CI workflow changes, a VPC switch, new smoke-test code.
 
 ## Open items
 - Whether `public.ecr.aws/lambda/nodejs:26-arm64` exists and SAM 1.174.1 can run it with `start-lambda` (Task 0 item 3). Fallback if not: a small Node server wrapping the handler (earlier design D21), after confirming with the user.

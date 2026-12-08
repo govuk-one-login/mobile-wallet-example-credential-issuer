@@ -5,3 +5,4 @@ samconfig.toml
 *.pem
 .local-library-info
 .verify/
+.key-policy-work/
