@@ -1,5 +1,6 @@
-# Multi-arch (amd64 + arm64) Gradle image; the alpine variant has no arm64 build.
-FROM gradle:9.9.2-jdk17-noble@sha256:cf4a3069df5e47237eb1873a595e8c8b2df2a59dcef87f5df289ca599136a6c3 AS build
+# Multi-arch (amd64 + arm64) JDK image. The gradle:*-jdk17-noble images have no arm64 build,
+# so use a plain JDK and let the Gradle wrapper (./gradlew) download Gradle.
+FROM eclipse-temurin:17-jdk-noble@sha256:1f007816337aa8825999d48a14f2891baee0a52fafe572c17d0b88ddb4163158 AS build
 
 WORKDIR /app
 COPY src/ src/
