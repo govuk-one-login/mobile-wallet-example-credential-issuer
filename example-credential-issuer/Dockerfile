@@ -1,7 +1,4 @@
 # Multi-arch (amd64 + arm64) Gradle image; the alpine variant has no arm64 build.
-# gradle:9.9.2-jdk17-noble was published without a linux/arm64 image, so the arm64 build runners pulled linux/arm/v7 and
-# the build failed. 9.9.1 has arm64. The Gradle version that builds the app is set by gradle/wrapper (./gradlew), not this
-# image. Move to a newer tag once it lists linux/arm64 (docker buildx imagetools inspect gradle:<tag>).
 FROM gradle:9.9.2-jdk17-noble@sha256:cf4a3069df5e47237eb1873a595e8c8b2df2a59dcef87f5df289ca599136a6c3 AS build
 
 WORKDIR /app
