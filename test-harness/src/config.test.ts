@@ -4,6 +4,7 @@ import {
   getCriUrl,
   getPortNumber,
   getSelfURL,
+  getSkipNegativeTests,
   getWalletSubjectId,
 } from "./config";
 
@@ -55,5 +56,26 @@ describe("config", () => {
     expect(() => {
       getClientId();
     }).toThrow("CLIENT_ID environment variable not set");
+  });
+
+  describe("getSkipNegativeTests", () => {
+    afterEach(() => {
+      delete process.env.SKIP_NEGATIVE_TESTS;
+    });
+
+    it("should return false when SKIP_NEGATIVE_TESTS is not set", () => {
+      delete process.env.SKIP_NEGATIVE_TESTS;
+      expect(getSkipNegativeTests()).toBe(false);
+    });
+
+    it("should return true when SKIP_NEGATIVE_TESTS is 'true'", () => {
+      process.env.SKIP_NEGATIVE_TESTS = "true";
+      expect(getSkipNegativeTests()).toBe(true);
+    });
+
+    it("should return false when SKIP_NEGATIVE_TESTS is any other value", () => {
+      process.env.SKIP_NEGATIVE_TESTS = "false";
+      expect(getSkipNegativeTests()).toBe(false);
+    });
   });
 });
