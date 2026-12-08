@@ -37,6 +37,8 @@ function at(path: string): unknown {
 }
 
 const FUNCTION = "Resources.MdocIssuerFunction";
+const ROLE = "Resources.MdocIssuerFunctionRole";
+const LOG_GROUP = "Resources.MdocIssuerFunctionLogGroup";
 
 describe("template.yaml", () => {
   it("is a SAM template", () => {
@@ -49,10 +51,25 @@ describe("template.yaml", () => {
     expect(at("Globals.Function.Layers")).toBeUndefined();
   });
 
-  it("names the function after the environment", () => {
+  it("names the function after the environment and the name suffix", () => {
     expect(at(`${FUNCTION}.Properties.FunctionName`)).toStrictEqual({
-      "Fn::Sub": "mdoc-issuer-${Environment}",
+      "Fn::Sub": "mdoc-issuer-${Environment}${NameSuffix}",
     });
+  });
+
+  it("has an empty name suffix by default so pipeline names stay unchanged", () => {
+    expect(at("Parameters.NameSuffix.Type")).toBe("String");
+    expect(at("Parameters.NameSuffix.Default")).toBe("");
+  });
+
+  it("only accepts a name suffix that starts with a hyphen", () => {
+    const pattern = new RegExp(
+      at("Parameters.NameSuffix.AllowedPattern") as string,
+    );
+    expect(pattern.test("")).toBe(true);
+    expect(pattern.test("-poc")).toBe(true);
+    expect(pattern.test("poc")).toBe(false);
+    expect(pattern.test("-Poc")).toBe(false);
   });
 
   it("uses the handler exported by src/handler/index.ts", () => {
@@ -80,17 +97,63 @@ describe("template.yaml", () => {
     ]);
   });
 
-  it("lets the function sign with only the document signing key", () => {
-    expect(at(`${FUNCTION}.Properties.Policies`)).toStrictEqual([
+  it("runs the function as the explicit role", () => {
+    expect(at(`${FUNCTION}.Properties.Role`)).toStrictEqual({
+      "Fn::GetAtt": "MdocIssuerFunctionRole.Arn",
+    });
+    expect(at(`${FUNCTION}.Properties.Policies`)).toBeUndefined();
+    expect(at("Globals.Function.PermissionsBoundary")).toBeUndefined();
+  });
+
+  it("gives the role a fixed name built from the environment and the suffix", () => {
+    expect(at(`${ROLE}.Type`)).toBe("AWS::IAM::Role");
+    expect(at(`${ROLE}.Properties.RoleName`)).toStrictEqual({
+      "Fn::Sub": "mdoc-issuer-${Environment}${NameSuffix}-lambda-role",
+    });
+  });
+
+  it("lets only the Lambda service assume the role", () => {
+    expect(at(`${ROLE}.Properties.AssumeRolePolicyDocument`)).toStrictEqual({
+      Version: "2012-10-17",
+      Statement: [
+        {
+          Effect: "Allow",
+          Principal: { Service: "lambda.amazonaws.com" },
+          Action: "sts:AssumeRole",
+        },
+      ],
+    });
+  });
+
+  it("applies the permissions boundary to the role only when one is supplied", () => {
+    expect(at(`${ROLE}.Properties.PermissionsBoundary`)).toStrictEqual({
+      "Fn::If": [
+        "UsePermissionsBoundary",
+        { Ref: "PermissionsBoundary" },
+        { Ref: "AWS::NoValue" },
+      ],
+    });
+  });
+
+  it("lets the role write only to its own log group and sign with only the document signing key", () => {
+    const policies = at(`${ROLE}.Properties.Policies`) as {
+      PolicyDocument: { Statement: unknown[] };
+    }[];
+    expect(policies).toHaveLength(1);
+    expect(policies[0]?.PolicyDocument.Statement).toStrictEqual([
       {
-        Statement: [
-          {
-            Sid: "SignWithDocumentSigningKey",
-            Effect: "Allow",
-            Action: ["kms:Sign"],
-            Resource: { Ref: "DocumentSigningKeyArn" },
-          },
-        ],
+        Sid: "WriteToOwnLogGroup",
+        Effect: "Allow",
+        Action: ["logs:CreateLogStream", "logs:PutLogEvents"],
+        Resource: {
+          "Fn::Sub": "${MdocIssuerFunctionLogGroup.Arn}:*",
+        },
+      },
+      {
+        Sid: "SignWithDocumentSigningKey",
+        Effect: "Allow",
+        Action: ["kms:Sign"],
+        Resource: { Ref: "DocumentSigningKeyArn" },
       },
     ]);
   });
@@ -113,14 +176,10 @@ describe("template.yaml", () => {
   });
 
   it("manages the log group with a retention period", () => {
-    expect(at("Resources.MdocIssuerFunctionLogGroup.Type")).toBe(
-      "AWS::Logs::LogGroup",
-    );
-    expect(
-      at("Resources.MdocIssuerFunctionLogGroup.Properties.LogGroupName"),
-    ).toStrictEqual({ "Fn::Sub": "/aws/lambda/mdoc-issuer-${Environment}" });
-    expect(
-      at("Resources.MdocIssuerFunctionLogGroup.Properties.RetentionInDays"),
-    ).toBeDefined();
+    expect(at(`${LOG_GROUP}.Type`)).toBe("AWS::Logs::LogGroup");
+    expect(at(`${LOG_GROUP}.Properties.LogGroupName`)).toStrictEqual({
+      "Fn::Sub": "/aws/lambda/mdoc-issuer-${Environment}${NameSuffix}",
+    });
+    expect(at(`${LOG_GROUP}.Properties.RetentionInDays`)).toBeDefined();
   });
 });

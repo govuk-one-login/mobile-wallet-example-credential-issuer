@@ -35,6 +35,15 @@ Parameters:
     Type: String
     Default: ""
 
+  NameSuffix:
+    Description: |
+      Suffix added to the function, role and log group names, for example -poc.
+      Use it for a custom stack deployed by hand so its names cannot collide with
+      a pipeline stack. Leave empty for the pipeline stack
+    Type: String
+    Default: ""
+    AllowedPattern: ^(-[a-z0-9]+)*$
+
 Conditions:
   UsePermissionsBoundary: !Not
     - !Equals
@@ -81,10 +90,6 @@ Globals:
     Runtime: nodejs26.x
     Architectures:
       - arm64
-    PermissionsBoundary: !If
-      - UsePermissionsBoundary
-      - !Ref PermissionsBoundary
-      - !Ref AWS::NoValue
     CodeSigningConfigArn: !If
       - UseCodeSigning
       - !Ref CodeSigningConfigArn
@@ -96,8 +101,9 @@ Resources:
     DependsOn:
       - MdocIssuerFunctionLogGroup
     Properties:
-      FunctionName: !Sub mdoc-issuer-${Environment}
+      FunctionName: !Sub mdoc-issuer-${Environment}${NameSuffix}
       Handler: index.handler
+      Role: !GetAtt MdocIssuerFunctionRole.Arn
       Timeout: 5
       MemorySize: 512
       AutoPublishAlias: live
@@ -107,22 +113,15 @@ Resources:
             - HasKmsEndpoint
             - !Ref KmsEndpoint
             - !Ref AWS::NoValue
-      Policies:
-        - Statement:
-            - Sid: SignWithDocumentSigningKey
-              Effect: Allow
-              Action:
-                - kms:Sign
-              Resource: !Ref DocumentSigningKeyArn
     Metadata:
       checkov:
         skip:
           - id: CKV_AWS_116
             comment: "Invoked synchronously by the credential issuer, so a Dead Letter Queue does not apply."
           - id: CKV_AWS_117
-            comment: "VPC configuration is added when the function is deployed to AWS."
+            comment: "No VpcConfig for the dev proof of concept: the function reaches KMS over the public endpoint. A VPC switch is a follow-up."
           - id: CKV_AWS_115
-            comment: "Reserved concurrency is added when the function is deployed to AWS."
+            comment: "No reserved concurrency for the dev proof of concept. It is added with the pipeline deployment."
           - id: CKV_AWS_173
             comment: "Env vars in the lambda do not require encryption."
       BuildMethod: esbuild
@@ -133,6 +132,38 @@ Resources:
         EntryPoints:
           - src/handler/index.ts
 
+  MdocIssuerFunctionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub mdoc-issuer-${Environment}${NameSuffix}-lambda-role
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      PermissionsBoundary: !If
+        - UsePermissionsBoundary
+        - !Ref PermissionsBoundary
+        - !Ref AWS::NoValue
+      Policies:
+        - PolicyName: MdocIssuer
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: WriteToOwnLogGroup
+                Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub ${MdocIssuerFunctionLogGroup.Arn}:*
+              - Sid: SignWithDocumentSigningKey
+                Effect: Allow
+                Action:
+                  - kms:Sign
+                Resource: !Ref DocumentSigningKeyArn
+
   MdocIssuerFunctionLogGroup:
     Type: AWS::Logs::LogGroup
     Metadata:
@@ -141,7 +172,7 @@ Resources:
           - id: CKV_AWS_158
             comment: "KMS encryption not required as the log group does not contain sensitive data."
     Properties:
-      LogGroupName: !Sub /aws/lambda/mdoc-issuer-${Environment}
+      LogGroupName: !Sub /aws/lambda/mdoc-issuer-${Environment}${NameSuffix}
       RetentionInDays: !FindInMap
         - EnvironmentVariables
         - !Ref Environment
