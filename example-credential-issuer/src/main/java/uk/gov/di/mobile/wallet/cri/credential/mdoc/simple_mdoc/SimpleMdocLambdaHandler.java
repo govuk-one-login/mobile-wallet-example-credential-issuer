@@ -1,5 +1,7 @@
 package uk.gov.di.mobile.wallet.cri.credential.mdoc.simple_mdoc;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import uk.gov.di.mobile.wallet.cri.credential.CredentialHandler;
 import uk.gov.di.mobile.wallet.cri.credential.CredentialType;
 import uk.gov.di.mobile.wallet.cri.credential.DocumentStoreRecord;
@@ -15,6 +17,8 @@ import java.util.Optional;
 
 /** Builds SIMPLE_MDOC credentials by calling the mdoc issuer Lambda. */
 public class SimpleMdocLambdaHandler implements CredentialHandler {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(SimpleMdocLambdaHandler.class);
 
     private final MdocIssuerLambdaClient lambdaClient;
     private final CertificateProvider certificateProvider;
@@ -53,6 +57,11 @@ public class SimpleMdocLambdaHandler implements CredentialHandler {
                                         statusList.idx(), statusList.uri()),
                                 documentStoreRecord.getCredentialTtlSeconds()));
 
+        LOGGER.info(
+                "Invoking mdoc issuer Lambda - itemId: {}, documentNumber: {}, docType: {}",
+                documentStoreRecord.getItemId(),
+                documentStoreRecord.getDocumentId(),
+                CredentialType.SIMPLE_MDOC.getType());
         return lambdaClient.issue(request);
     }
 

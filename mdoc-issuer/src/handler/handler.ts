@@ -36,6 +36,18 @@ function toErrorResponse(error: unknown): HandlerResponse {
 
 export function createHandler({ now, createSigner }: HandlerDependencies) {
   return async (event: unknown): Promise<HandlerResponse> => {
+    // Trace line: only the document number and doc type, never other document data.
+    const request = event as {
+      document?: { document_number?: unknown };
+      context?: { docType?: unknown };
+    } | null;
+    console.log(
+      JSON.stringify({
+        message: "Credential build requested",
+        documentNumber: request?.document?.document_number,
+        docType: request?.context?.docType,
+      }),
+    );
     try {
       const { input, signingKeyArn } = toMdocInput(event, now());
       const mdoc = await buildMdoc(input, createSigner(signingKeyArn));
