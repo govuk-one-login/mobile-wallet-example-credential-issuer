@@ -79,6 +79,18 @@ describe("toMdocInput", () => {
       ]);
     });
 
+    it("converts a numeric string number_of_fishing_rods to an integer", () => {
+      const { input } = toMdocInput(
+        requestWith(["document", "number_of_fishing_rods"], "2"),
+        FIXED_NOW,
+      );
+
+      expect(input.nameSpaces.get(DOC_TYPE)).toContainEqual({
+        elementIdentifier: "number_of_fishing_rods",
+        elementValue: 2,
+      });
+    });
+
     it("decodes the device key and the signing certificate", () => {
       const { input } = toMdocInput(validRequest(), FIXED_NOW);
 
@@ -134,6 +146,17 @@ describe("toMdocInput", () => {
         expect(messageFor(requestWith(["document", field], "31-02-2024"))).toBe(
           `document.${field} must be a real date in dd-MM-yyyy format`,
         );
+      },
+    );
+
+    it.each(["abc", "2.5", "", 2.5, null, undefined])(
+      "rejects a non-integer number_of_fishing_rods (%s)",
+      (value) => {
+        expect(
+          messageFor(
+            requestWith(["document", "number_of_fishing_rods"], value),
+          ),
+        ).toBe("document.number_of_fishing_rods must be an integer");
       },
     );
 

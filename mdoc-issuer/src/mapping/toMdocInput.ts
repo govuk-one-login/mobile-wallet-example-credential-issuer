@@ -82,6 +82,24 @@ function dateElement(
   };
 }
 
+/**
+ * The document builder stores form values as strings (e.g. "2"), and the Java CRI
+ * forwards the stored document untouched. Accept an integer or an integer string
+ * and always hand the library a number so it is encoded as a CBOR integer.
+ */
+function integerElement(
+  document: MdocIssuerRequest["document"],
+  field: "number_of_fishing_rods",
+): number {
+  const raw: unknown = document[field];
+  const value =
+    typeof raw === "string" && /^\s*-?\d+\s*$/.test(raw) ? Number(raw) : raw;
+  if (typeof value !== "number" || !Number.isSafeInteger(value)) {
+    throw new InvalidRequestError(`document.${field} must be an integer`);
+  }
+  return value;
+}
+
 export function toMdocInput(request: unknown, now: Date): MappedRequest {
   assertRequest(request);
   const { document, context } = request;
@@ -133,7 +151,7 @@ export function toMdocInput(request: unknown, now: Date): MappedRequest {
             },
             {
               elementIdentifier: "number_of_fishing_rods",
-              elementValue: document.number_of_fishing_rods,
+              elementValue: integerElement(document, "number_of_fishing_rods"),
             },
           ],
         ],
