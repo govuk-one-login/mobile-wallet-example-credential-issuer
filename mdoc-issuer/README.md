@@ -112,9 +112,9 @@ npm ci                                                    # back to the pinned 0
 ## Known gaps (PoC)
 
 - `VpcConfig` and reserved concurrency are not in `template.yaml` yet. The function reaches KMS
-  over the public endpoint. A VPC switch is a follow-up (see `docs/dev-deployment-checklist.md`).
+  over the public endpoint. A VPC switch is a follow-up.
 - There is no pipeline for the Lambda. It is deployed to dev by hand as a custom stack with
-  `NameSuffix=-poc`. Steps, checks and rollback are in `docs/dev-deployment-checklist.md`.
+  `NameSuffix=-poc`. See `docs/deploy-to-dev.md`.
 - The library `0.2.0` pins `zod` 4.4.3, which has a high severity advisory
   (GHSA-mrhx-c7xc-m3w5). Fixed in later library releases.
 - If a signing function returns a Node `Buffer` instead of a plain `Uint8Array`, library `0.2.0`

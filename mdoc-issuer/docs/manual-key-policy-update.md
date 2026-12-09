@@ -2,8 +2,8 @@
 
 ## Purpose
 
-Checklist step B1a normally ships the `AllowMdocIssuerLambdaToSign` key policy statement by merging
-the change to `document-signing-certificate-issuer/template.yaml`. When that pull request cannot be
+Merging the change to `document-signing-certificate-issuer/template.yaml` normally ships the
+`AllowMdocIssuerLambdaToSign` key policy statement. When that pull request cannot be
 merged, this document applies the same statement to the build signing key with the AWS CLI, and
 shows how to undo it.
 
@@ -14,12 +14,12 @@ Lambda role gets `kms:Sign`, and only through the `aws:PrincipalArn` condition.
 
 All files stay inside this repo, under `mdoc-issuer/`.
 
-| File                                                       | Committed | What it is                                                                                            |
-| ---------------------------------------------------------- | --------- | ----------------------------------------------------------------------------------------------------- |
-| `docs/key-policy/allow-mdoc-issuer-lambda-statement.json`  | Yes       | The statement to add. It matches the statement in `document-signing-certificate-issuer/template.yaml` |
-| `../.key-policy-work`                  | No        | The live policy before the change. This is the rollback file                                          |
-| `../.key-policy-work`                     | No        | The live policy plus the new statement                                                                |
-| `../.key-policy-work`          | No        | Optional. The live policy after a rollback, for comparison                                            |
+| File                                                      | Committed | What it is                                                                                            |
+| --------------------------------------------------------- | --------- | ----------------------------------------------------------------------------------------------------- |
+| `docs/key-policy/allow-mdoc-issuer-lambda-statement.json` | Yes       | The statement to add. It matches the statement in `document-signing-certificate-issuer/template.yaml` |
+| `../.key-policy-work`                                     | No        | The live policy before the change. This is the rollback file                                          |
+| `../.key-policy-work`                                     | No        | The live policy plus the new statement                                                                |
+| `../.key-policy-work`                                     | No        | Optional. The live policy after a rollback, for comparison                                            |
 
 `../.key-policy-work` is listed in `mdoc-issuer/.gitignore`. It holds account and role ARNs. It holds
 no secrets, but it is not meant to be committed.
@@ -55,7 +55,7 @@ mkdir -p .key-policy-work
    aws kms get-key-policy --key-id $KEY --policy-name default --region eu-west-2 --query Policy --output text > .key-policy-work/key-policy-backup.json
    ```
 
-2. Check that the backup is what the checklist expects (A10). It must have the statements
+2. Check that the backup matches the template. It must have the statements
    `EnableAccountRoot` and `AllowWalletBEECSTaskRoleToSign`, and no other statement:
 
    ```
@@ -85,7 +85,7 @@ mkdir -p .key-policy-work
 
    `put-key-policy` prints nothing when it works.
 
-## Verify (checklist B1b)
+## Verify
 
 ```
 aws kms get-key-policy --key-id $KEY --policy-name default --region eu-west-2 --output text
@@ -96,8 +96,6 @@ Expected: three statements.
 - `EnableAccountRoot` and `AllowWalletBEECSTaskRoleToSign`, unchanged.
 - `AllowMdocIssuerLambdaToSign`: principal `arn:aws:iam::219494607463:root`, action `kms:Sign`,
   `ArnEquals` on `aws:PrincipalArn` `arn:aws:iam::219494607463:role/mdoc-issuer-dev-poc-lambda-role`.
-
-Record in checklist B1a: "applied manually with the CLI, pull request not merged", and the date.
 
 ## Undo
 
@@ -117,7 +115,7 @@ diff <(jq -S . .key-policy-work/key-policy-backup.json) <(jq -S . .key-policy-wo
 No output from `diff` means the key is back to how it was.
 
 After an undo, the Lambda gets `AccessDeniedException` for `kms:Sign`, and credential issuance
-through the CRI fails if the CRI flag is on. If the CRI flag is on, run checklist section D first.
+through the CRI fails if the CRI flag is on. If it is, deploy the CRI from `main` first.
 
 If you lost the backup, rebuild the original policy from `document-signing-certificate-issuer/template.yaml` on
 `main`: the `EnableAccountRoot` and `AllowWalletBEECSTaskRoleToSign` statements. Compare it with the
@@ -150,7 +148,7 @@ When the PoC finishes, or when the pull request merges:
    rm -rf .key-policy-work
    ```
 
-2. If the PoC is abandoned, decide with the checklist (E2) whether to remove the statement. The
+2. If the PoC is abandoned, decide whether to remove the statement. The
    statement is inert without the role. To remove it, run the Undo steps before you delete the backup.
 3. `docs/key-policy/allow-mdoc-issuer-lambda-statement.json` is committed. Delete it if the pull request
    merges and the manual path is no longer needed.

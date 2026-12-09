@@ -106,7 +106,7 @@ Suggested commit message (do NOT commit): `docs(mdoc-issuer): add local tooling 
 ## Stage 2: manual deploy to dev
 Objective: issue a SIMPLE_MDOC credential through the example CRI in dev, built and signed by the `mdoc-issuer` Lambda with the build-account key. The wallet's IACA root check should pass.
 
-Superseded outline (Tasks 7 to 9). The plan is now `context/deploy-mdoc-issuer-lambda-dev.md` and the human checklist is `mdoc-issuer/docs/dev-deployment-checklist.md`. In short:
+Superseded outline (Tasks 7 to 9). The plan is now `context/deploy-mdoc-issuer-lambda-dev.md` and the redeploy guide is `mdoc-issuer/docs/deploy-to-dev.md`. In short:
 - Lambda: manual `sam deploy` to dev as a custom stack with `NameSuffix=-poc` (function `mdoc-issuer-dev-poc`, role `mdoc-issuer-dev-poc-lambda-role`), no VPC.
 - Key access: statement `AllowMdocIssuerLambdaToSign` in the build key policy, deployed by the build `wallet-doc-sign-cert` pipeline after merge to main.
 - CRI: flag, function name and `lambda:InvokeFunction` in `example-credential-issuer/deploy/template.yaml`, deployed to dev with `dev-deploy.yml` from the branch. Rollback: deploy `main`.
