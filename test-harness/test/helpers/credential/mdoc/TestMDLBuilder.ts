@@ -72,56 +72,25 @@ export class TestMDLBuilder {
     this.elementsWithMismatchedDigests = new Map<string, Uint8Array>();
   }
 
+  private buildDeviceKeyInfo() {
+    return {
+      deviceKey: this.deviceKey,
+      ...(this.keyAuthorizationsNameSpaces && {
+        keyAuthorizations: {
+          nameSpaces: this.keyAuthorizationsNameSpaces,
+        },
+      }),
+    };
+  }
+
   build() {
-    const valueDigests: Record<string, Map<number, Uint8Array>> = {};
-    const nameSpacesEncoded: Record<string, (Tag | Uint8Array)[]> = {};
-
-    for (const [namespace, items] of this.namespaces) {
-      valueDigests[namespace] = new Map();
-      nameSpacesEncoded[namespace] = [];
-
-      for (const item of items) {
-        const itemEncoded = encode(item);
-        const shouldTag = !this.elementsWithoutTag24.has(
-          item.elementIdentifier,
-        );
-
-        const taggedItem = shouldTag
-          ? new Tag(TAGS.ENCODED_CBOR_DATA, itemEncoded)
-          : itemEncoded;
-
-        nameSpacesEncoded[namespace].push(taggedItem);
-
-        if (this.elementsWithoutDigests.has(item.elementIdentifier)) {
-          continue;
-        }
-
-        const digestOverride = this.elementsWithMismatchedDigests.get(
-          item.elementIdentifier,
-        );
-        if (digestOverride) {
-          valueDigests[namespace].set(item.digestID, digestOverride);
-        } else {
-          const digest = createHash("sha256")
-            .update(encode(taggedItem))
-            .digest();
-          valueDigests[namespace].set(item.digestID, new Uint8Array(digest));
-        }
-      }
-    }
+    const { valueDigests, nameSpacesEncoded } = this.encodeNamespaces();
 
     const mso = {
       version: "1.0",
       digestAlgorithm: "SHA-256",
       valueDigests,
-      deviceKeyInfo: {
-        deviceKey: this.deviceKey,
-        ...(this.keyAuthorizationsNameSpaces && {
-          keyAuthorizations: {
-            nameSpaces: this.keyAuthorizationsNameSpaces,
-          },
-        }),
-      },
+      deviceKeyInfo: this.buildDeviceKeyInfo(),
       docType: "org.iso.18013.5.1.mDL",
       status: {
         status_list: { idx: 1, uri: "https://example-status-list.com" },
@@ -177,6 +146,51 @@ export class TestMDLBuilder {
     };
 
     return base64url.encode(encode(result));
+  }
+
+  /**
+   * Encodes each namespace's items and computes their value digests, applying
+   * any tagging, digest omission or digest mismatch overrides.
+   */
+  private encodeNamespaces() {
+    const valueDigests: Record<string, Map<number, Uint8Array>> = {};
+    const nameSpacesEncoded: Record<string, (Tag | Uint8Array)[]> = {};
+
+    for (const [namespace, items] of this.namespaces) {
+      valueDigests[namespace] = new Map();
+      nameSpacesEncoded[namespace] = [];
+
+      for (const item of items) {
+        const itemEncoded = encode(item);
+        const shouldTag = !this.elementsWithoutTag24.has(
+          item.elementIdentifier,
+        );
+
+        const taggedItem = shouldTag
+          ? new Tag(TAGS.ENCODED_CBOR_DATA, itemEncoded)
+          : itemEncoded;
+
+        nameSpacesEncoded[namespace].push(taggedItem);
+
+        if (this.elementsWithoutDigests.has(item.elementIdentifier)) {
+          continue;
+        }
+
+        const digestOverride = this.elementsWithMismatchedDigests.get(
+          item.elementIdentifier,
+        );
+        if (digestOverride) {
+          valueDigests[namespace].set(item.digestID, digestOverride);
+        } else {
+          const digest = createHash("sha256")
+            .update(encode(taggedItem))
+            .digest();
+          valueDigests[namespace].set(item.digestID, new Uint8Array(digest));
+        }
+      }
+    }
+
+    return { valueDigests, nameSpacesEncoded };
   }
 
   /**
