@@ -35,6 +35,7 @@ export class TestMDLBuilder {
   private readonly elementsWithMismatchedDigests: Map<string, Uint8Array>;
   private readonly elementsWithoutDigests: Set<string>;
   private untaggedMsoBytes = false;
+  private keyAuthorizationsNameSpaces?: string[];
 
   constructor() {
     this.namespaces = new Map();
@@ -115,9 +116,11 @@ export class TestMDLBuilder {
       valueDigests,
       deviceKeyInfo: {
         deviceKey: this.deviceKey,
-        keyAuthorizations: {
-          nameSpaces: Array.from(this.namespaces.keys()),
-        },
+        ...(this.keyAuthorizationsNameSpaces && {
+          keyAuthorizations: {
+            nameSpaces: this.keyAuthorizationsNameSpaces,
+          },
+        }),
       },
       docType: "org.iso.18013.5.1.mDL",
       status: {
@@ -174,6 +177,14 @@ export class TestMDLBuilder {
     };
 
     return base64url.encode(encode(result));
+  }
+
+  /**
+   * Adds keyAuthorizations to the MSO's deviceKeyInfo. It is omitted by default.
+   */
+  withKeyAuthorizations(nameSpaces: string[]) {
+    this.keyAuthorizationsNameSpaces = nameSpaces;
+    return this;
   }
 
   withElementValue(

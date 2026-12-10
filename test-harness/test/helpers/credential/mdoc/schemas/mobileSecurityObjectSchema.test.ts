@@ -144,7 +144,7 @@ describe("mobileSecurityObjectSchema", () => {
       );
     });
 
-    it("should return false when keyAuthorizations is missing", () => {
+    it("should return true when keyAuthorizations is absent", () => {
       const data = {
         ...validData,
         deviceKeyInfo: {
@@ -152,15 +152,7 @@ describe("mobileSecurityObjectSchema", () => {
         },
       };
 
-      const isValid = validate(data);
-
-      expect(isValid).toBe(false);
-      expect(validate.errors).toContainEqual(
-        expect.objectContaining({
-          instancePath: "/deviceKeyInfo",
-          message: "must have required property 'keyAuthorizations'",
-        }),
-      );
+      expect(validate(data)).toBe(true);
     });
 
     it("should return false when it contains additional properties", () => {
@@ -243,7 +235,7 @@ describe("mobileSecurityObjectSchema", () => {
           );
         });
 
-        it("should return false when it has fewer than 2 items", () => {
+        it("should return true when it has a single namespace", () => {
           const data = {
             ...validData,
             deviceKeyInfo: {
@@ -254,28 +246,20 @@ describe("mobileSecurityObjectSchema", () => {
             },
           };
 
-          const isValid = validate(data);
-
-          expect(isValid).toBe(false);
-          expect(validate.errors).toContainEqual(
-            expect.objectContaining({
-              instancePath: "/deviceKeyInfo/keyAuthorizations/nameSpaces",
-              message: "must NOT have fewer than 2 items",
-            }),
-          );
+          expect(validate(data)).toBe(true);
         });
 
-        it("should return false when it has more than 2 items", () => {
+        it("should return true when it has two namespaces", () => {
+          expect(validate(validData)).toBe(true);
+        });
+
+        it("should return false when it is empty", () => {
           const data = {
             ...validData,
             deviceKeyInfo: {
               deviceKey: new Map(),
               keyAuthorizations: {
-                nameSpaces: [
-                  "org.iso.18013.5.1",
-                  "org.iso.18013.5.1.GB",
-                  "org.iso.18013.5.1",
-                ],
+                nameSpaces: [],
               },
             },
           };
@@ -286,7 +270,7 @@ describe("mobileSecurityObjectSchema", () => {
           expect(validate.errors).toContainEqual(
             expect.objectContaining({
               instancePath: "/deviceKeyInfo/keyAuthorizations/nameSpaces",
-              message: "must NOT have more than 2 items",
+              message: "must NOT have fewer than 1 items",
             }),
           );
         });

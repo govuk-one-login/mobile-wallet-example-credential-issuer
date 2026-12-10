@@ -22,7 +22,7 @@ export const mobileSecurityObjectSchema = {
     },
     deviceKeyInfo: {
       type: "object",
-      required: ["deviceKey", "keyAuthorizations"],
+      required: ["deviceKey"],
       additionalProperties: false,
       properties: {
         deviceKey: {
@@ -36,8 +36,7 @@ export const mobileSecurityObjectSchema = {
           properties: {
             nameSpaces: {
               type: "array",
-              minItems: 2,
-              maxItems: 2,
+              minItems: 1,
               uniqueItems: true,
               items: {
                 type: "string",
