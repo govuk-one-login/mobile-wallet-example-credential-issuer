@@ -10,10 +10,10 @@
     "build-sass": "rm -rf dist/public/style.css && sass --no-source-map src/assets/scss/application.scss dist/public/stylesheets/application.css --style compressed",
     "checkov": "checkov -f deploy/template.yaml",
     "copy-scripts": "rm -r dist/public/scripts || true && mkdir -p dist/public/scripts && cp node_modules/govuk-frontend/dist/govuk/govuk-frontend.min.js dist/public/scripts && cp node_modules/@govuk-one-login/service-header/dist/scripts/init-service-header.js dist/public/scripts",
-    "copy-templates": "mkdir -p dist && copyfiles -u 1 'src/**/*.njk' dist/",
+    "copy-templates": "node -e \"const fs=require('fs');fs.cpSync('src','dist',{recursive:true,filter:(s)=>fs.statSync(s).isDirectory()||s.endsWith('.njk')})\"",
     "copy-govuk-assets": "rm -rf dist/assets && cp -rf node_modules/govuk-frontend/dist/govuk/assets dist/assets && cp node_modules/@govuk-one-login/service-header/dist/styles/service-header.css dist/public/stylesheets/service-header.css",
     "copy-jsontree": "cp node_modules/jjsontree.js/dist/jsontree.js dist/assets/ && cp node_modules/jjsontree.js/dist/jsontree.js.css dist/assets",
-    "copy-resources": "copyfiles -u 2 'src/resources/*' dist/resources/",
+    "copy-resources": "mkdir -p dist/resources && cp src/resources/* dist/resources/",
     "dev": "nodemon -e js,ts,njk --watch src --exec \"npm run build && npm run start\"",
     "typecheck": "tsc --noEmit",
     "start": "node dist/server.js",
@@ -40,7 +40,6 @@
     "bs58": "^6.0.0",
     "cbor2": "^2.4.2",
     "cookie-parser": "^1.4.7",
-    "copyfiles": "2.4.1",
     "ecdsa-sig-formatter": "^1.0.11",
     "express": "^5.3.0",
     "govuk-frontend": "^6.6.0",
@@ -86,6 +85,8 @@
   "overrides": {
     "brace-expansion": "5.0.12",
     "diff": "9.0.0",
-    "js-yaml": "5.4.1"
+    "js-yaml": "5.4.1",
+    "glob": "14.0.8",
+    "minimatch": "11.0.10"
   }
 }
