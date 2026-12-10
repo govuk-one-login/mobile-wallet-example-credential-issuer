@@ -84,7 +84,42 @@ export class TestMDLBuilder {
   }
 
   build() {
-    const { valueDigests, nameSpacesEncoded } = this.encodeNamespaces();
+    const valueDigests: Record<string, Map<number, Uint8Array>> = {};
+    const nameSpacesEncoded: Record<string, (Tag | Uint8Array)[]> = {};
+
+    for (const [namespace, items] of this.namespaces) {
+      valueDigests[namespace] = new Map();
+      nameSpacesEncoded[namespace] = [];
+
+      for (const item of items) {
+        const itemEncoded = encode(item);
+        const shouldTag = !this.elementsWithoutTag24.has(
+          item.elementIdentifier,
+        );
+
+        const taggedItem = shouldTag
+          ? new Tag(TAGS.ENCODED_CBOR_DATA, itemEncoded)
+          : itemEncoded;
+
+        nameSpacesEncoded[namespace].push(taggedItem);
+
+        if (this.elementsWithoutDigests.has(item.elementIdentifier)) {
+          continue;
+        }
+
+        const digestOverride = this.elementsWithMismatchedDigests.get(
+          item.elementIdentifier,
+        );
+        if (digestOverride) {
+          valueDigests[namespace].set(item.digestID, digestOverride);
+        } else {
+          const digest = createHash("sha256")
+            .update(encode(taggedItem))
+            .digest();
+          valueDigests[namespace].set(item.digestID, new Uint8Array(digest));
+        }
+      }
+    }
 
     const mso = {
       version: "1.0",
@@ -146,51 +181,6 @@ export class TestMDLBuilder {
     };
 
     return base64url.encode(encode(result));
-  }
-
-  /**
-   * Encodes each namespace's items and computes their value digests, applying
-   * any tagging, digest omission or digest mismatch overrides.
-   */
-  private encodeNamespaces() {
-    const valueDigests: Record<string, Map<number, Uint8Array>> = {};
-    const nameSpacesEncoded: Record<string, (Tag | Uint8Array)[]> = {};
-
-    for (const [namespace, items] of this.namespaces) {
-      valueDigests[namespace] = new Map();
-      nameSpacesEncoded[namespace] = [];
-
-      for (const item of items) {
-        const itemEncoded = encode(item);
-        const shouldTag = !this.elementsWithoutTag24.has(
-          item.elementIdentifier,
-        );
-
-        const taggedItem = shouldTag
-          ? new Tag(TAGS.ENCODED_CBOR_DATA, itemEncoded)
-          : itemEncoded;
-
-        nameSpacesEncoded[namespace].push(taggedItem);
-
-        if (this.elementsWithoutDigests.has(item.elementIdentifier)) {
-          continue;
-        }
-
-        const digestOverride = this.elementsWithMismatchedDigests.get(
-          item.elementIdentifier,
-        );
-        if (digestOverride) {
-          valueDigests[namespace].set(item.digestID, digestOverride);
-        } else {
-          const digest = createHash("sha256")
-            .update(encode(taggedItem))
-            .digest();
-          valueDigests[namespace].set(item.digestID, new Uint8Array(digest));
-        }
-      }
-    }
-
-    return { valueDigests, nameSpacesEncoded };
   }
 
   /**
