@@ -1014,13 +1014,13 @@ h6XK6xERRLkY5jjINTt8TkU=
     });
 
     describe("Key authorizations", () => {
-      it("should not throw when 'keyAuthorizations' is absent", async () => {
+      it("should be valid when 'keyAuthorizations' is absent", async () => {
         const credential = new TestMDLBuilder().build();
 
         expect(await isValidCredential(credential, rootCertificate)).toBe(true);
       });
 
-      it("should not throw when 'keyAuthorizations' has non-empty 'nameSpaces'", async () => {
+      it("should be valid when 'keyAuthorizations' has non-empty 'nameSpaces'", async () => {
         const credential = new TestMDLBuilder()
           .withKeyAuthorizations(["org.iso.18013.5.1", "org.iso.18013.5.1.GB"])
           .build();
