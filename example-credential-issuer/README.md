@@ -80,6 +80,18 @@ Start the application:
 
 The service will be available at http://localhost:8080.
 
+#### SIMPLE_MDOC through the mdoc issuer Lambda
+
+Set `MDOC_ISSUER_LAMBDA_ENABLED=true` to build `SIMPLE_MDOC` credentials with the mdoc issuer
+Lambda instead of the Java builder. Locally the Lambda runs under `sam local start-lambda`. See
+[`../mdoc-issuer/README.md`](../mdoc-issuer/README.md) for the end-to-end runbook.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `MDOC_ISSUER_LAMBDA_ENABLED` | `false` | `true` sends SIMPLE_MDOC builds to the Lambda |
+| `MDOC_ISSUER_LAMBDA_FUNCTION_NAME` | `MdocIssuerFunction` | Function to invoke (the `sam local` logical ID by default) |
+| `LAMBDA_ENDPOINT` | `http://localhost:3001` | Lambda endpoint when `ENVIRONMENT` is `local` or `ci` |
+
 ### Test
 
 `./gradlew test`

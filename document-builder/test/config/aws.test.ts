@@ -37,7 +37,12 @@ describe("aws.ts", () => {
   it("should return the KMS configuration for the 'local' environment", () => {
     process.env.ENVIRONMENT = "local";
     expect(getKmsConfig()).toStrictEqual({
+      credentials: {
+        accessKeyId: "accessKeyId",
+        secretAccessKey: "secretAccessKey",
+      },
       endpoint: "http://localhost:4564",
+      region: "eu-west-2",
     });
   });
 

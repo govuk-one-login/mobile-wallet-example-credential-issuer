@@ -68,6 +68,8 @@ Mappings:
       DocumentSigningKey1Arn: arn:aws:kms:eu-west-2:899032468188:key/f74c0aae-5c7a-42e2-a6c1-287aa60e5878
       CertificateAuthorityArn: arn:aws:acm-pca:eu-west-2:899032468188:certificate-authority/f513efea-9757-4d08-9dfb-733b86f1933e
       StatusListUrl: "status-list-mock.wallet-onboarding.dev.account.gov.uk"
+      MdocIssuerLambdaEnabled: "true"
+      MdocIssuerLambdaFunctionName: "mdoc-issuer-dev-poc"
     build:
       SelfUrl: "example-credential-issuer.wallet-onboarding.build.account.gov.uk"
       CredentialStoreUrl: "stub-credential-issuer.wallet-onboarding.build.account.gov.uk"
@@ -78,6 +80,8 @@ Mappings:
       DocumentSigningKey1Arn: arn:aws:kms:eu-west-2:899032468188:key/f74c0aae-5c7a-42e2-a6c1-287aa60e5878
       CertificateAuthorityArn: arn:aws:acm-pca:eu-west-2:899032468188:certificate-authority/f513efea-9757-4d08-9dfb-733b86f1933e
       StatusListUrl: "status-list-mock.wallet-onboarding.build.account.gov.uk"
+      MdocIssuerLambdaEnabled: "false"
+      MdocIssuerLambdaFunctionName: "mdoc-issuer-build"
     staging:
       SelfUrl: "example-credential-issuer.wallet-onboarding.staging.account.gov.uk"
       CredentialStoreUrl: "stub-credential-issuer.wallet-onboarding.staging.account.gov.uk"
@@ -88,6 +92,8 @@ Mappings:
       DocumentSigningKey1Arn: arn:aws:kms:eu-west-2:899032468188:key/f74c0aae-5c7a-42e2-a6c1-287aa60e5878
       CertificateAuthorityArn: arn:aws:acm-pca:eu-west-2:899032468188:certificate-authority/f513efea-9757-4d08-9dfb-733b86f1933e
       StatusListUrl: "api.crs.staging.account.gov.uk"
+      MdocIssuerLambdaEnabled: "false"
+      MdocIssuerLambdaFunctionName: "mdoc-issuer-staging"
     integration:
       SelfUrl: "example-credential-issuer.wallet-onboarding.integration.account.gov.uk"
       CredentialStoreUrl: "stub-credential-issuer.wallet-onboarding.integration.account.gov.uk"
@@ -98,6 +104,8 @@ Mappings:
       DocumentSigningKey1Arn: "arn:aws:kms:eu-west-2:228170791542:key/112cc5ff-e83c-4985-8e52-6ae39433210a"
       CertificateAuthorityArn: arn:aws:acm-pca:eu-west-2:228170791542:certificate-authority/a25b18b1-2a1f-4ff0-91c0-cd65a49c948e
       StatusListUrl: "status-list-mock.wallet-onboarding.integration.account.gov.uk"
+      MdocIssuerLambdaEnabled: "false"
+      MdocIssuerLambdaFunctionName: "mdoc-issuer-integration"
 
 Resources:
   # SPOKE SECURITY GROUPS
@@ -445,6 +453,10 @@ Resources:
                 - StatusListUrl: !FindInMap [EnvironmentVariables, !Ref Environment, StatusListUrl]
             - Name: STATUS_LIST_CLIENT_ID
               Value: !Sub "{{resolve:ssm:/${AWS::StackName}/Config/StatusList/Client/Id}}"
+            - Name: MDOC_ISSUER_LAMBDA_ENABLED
+              Value: !FindInMap [EnvironmentVariables, !Ref Environment, MdocIssuerLambdaEnabled]
+            - Name: MDOC_ISSUER_LAMBDA_FUNCTION_NAME
+              Value: !FindInMap [EnvironmentVariables, !Ref Environment, MdocIssuerLambdaFunctionName]
           PortMappings:
             - ContainerPort: !Ref ContainerPort
               Protocol: tcp
@@ -573,6 +585,16 @@ Resources:
                   - 'kms:DescribeKey'
                 Resource:
                   - !FindInMap [EnvironmentVariables, !Ref Environment, DocumentSigningKey1Arn]
+              - Effect: Allow
+                Action:
+                  - 'lambda:InvokeFunction'
+                Resource:
+                  - !Sub
+                    - 'arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${FunctionName}'
+                    - FunctionName: !FindInMap [EnvironmentVariables, !Ref Environment, MdocIssuerLambdaFunctionName]
+                  - !Sub
+                    - 'arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${FunctionName}:*'
+                    - FunctionName: !FindInMap [EnvironmentVariables, !Ref Environment, MdocIssuerLambdaFunctionName]
               - !If
                 - IsStaging
                 - Effect: Allow

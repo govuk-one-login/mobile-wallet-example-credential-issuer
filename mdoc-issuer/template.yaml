@@ -1,0 +1,179 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: mdoc issuer - builds SIMPLE_MDOC credentials for the example credential issuer
+
+Parameters:
+  Environment:
+    Description: The environment type
+    Type: String
+    Default: dev
+    AllowedValues:
+      - dev
+      - build
+      - staging
+      - integration
+
+  CodeSigningConfigArn:
+    Description: |
+      The ARN of the Code Signing Config to use, provided by the deployment pipeline
+    Type: String
+    Default: none
+
+  PermissionsBoundary:
+    Description: |
+      The ARN of the permissions boundary to apply to any role created by the template
+    Type: String
+    Default: none
+
+  DocumentSigningKeyArn:
+    Description: The ARN of the KMS key the function signs credentials with
+    Type: String
+
+  KmsEndpoint:
+    Description: |
+      KMS endpoint override. Local development only, leave empty when deployed
+    Type: String
+    Default: ""
+
+  NameSuffix:
+    Description: |
+      Suffix added to the function, role and log group names, for example -poc.
+      Use it for a custom stack deployed by hand so its names cannot collide with
+      a pipeline stack. Leave empty for the pipeline stack
+    Type: String
+    Default: ""
+    AllowedPattern: ^(-[a-z0-9]+)*$
+
+Conditions:
+  UsePermissionsBoundary: !Not
+    - !Equals
+      - !Ref PermissionsBoundary
+      - none
+
+  UseCodeSigning: !Not
+    - !Equals
+      - !Ref CodeSigningConfigArn
+      - none
+
+  HasKmsEndpoint: !Not
+    - !Equals
+      - !Ref KmsEndpoint
+      - ""
+
+Mappings:
+  EnvironmentVariables:
+    dev:
+      CloudwatchLogRetentionDays: 3
+      LambdaLogLevel: DEBUG
+    build:
+      CloudwatchLogRetentionDays: 30
+      LambdaLogLevel: INFO
+    staging:
+      CloudwatchLogRetentionDays: 30
+      LambdaLogLevel: INFO
+    integration:
+      CloudwatchLogRetentionDays: 30
+      LambdaLogLevel: INFO
+
+Globals:
+  Function:
+    LoggingConfig:
+      LogFormat: JSON
+      ApplicationLogLevel: !FindInMap
+        - EnvironmentVariables
+        - !Ref Environment
+        - LambdaLogLevel
+      SystemLogLevel: !FindInMap
+        - EnvironmentVariables
+        - !Ref Environment
+        - LambdaLogLevel
+    Runtime: nodejs26.x
+    Architectures:
+      - arm64
+    CodeSigningConfigArn: !If
+      - UseCodeSigning
+      - !Ref CodeSigningConfigArn
+      - !Ref AWS::NoValue
+
+Resources:
+  MdocIssuerFunction:
+    Type: AWS::Serverless::Function
+    DependsOn:
+      - MdocIssuerFunctionLogGroup
+    Properties:
+      FunctionName: !Sub mdoc-issuer-${Environment}${NameSuffix}
+      Handler: index.handler
+      Role: !GetAtt MdocIssuerFunctionRole.Arn
+      Timeout: 5
+      MemorySize: 512
+      AutoPublishAlias: live
+      Environment:
+        Variables:
+          KMS_ENDPOINT: !If
+            - HasKmsEndpoint
+            - !Ref KmsEndpoint
+            - !Ref AWS::NoValue
+    Metadata:
+      checkov:
+        skip:
+          - id: CKV_AWS_116
+            comment: "Invoked synchronously by the credential issuer, so a Dead Letter Queue does not apply."
+          - id: CKV_AWS_117
+            comment: "No VpcConfig for the dev proof of concept: the function reaches KMS over the public endpoint. A VPC switch is a follow-up."
+          - id: CKV_AWS_115
+            comment: "No reserved concurrency for the dev proof of concept. It is added with the pipeline deployment."
+          - id: CKV_AWS_173
+            comment: "Env vars in the lambda do not require encryption."
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2020
+        MainFields: module,main
+        EntryPoints:
+          - src/handler/index.ts
+
+  MdocIssuerFunctionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub mdoc-issuer-${Environment}${NameSuffix}-lambda-role
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      PermissionsBoundary: !If
+        - UsePermissionsBoundary
+        - !Ref PermissionsBoundary
+        - !Ref AWS::NoValue
+      Policies:
+        - PolicyName: MdocIssuer
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: WriteToOwnLogGroup
+                Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub ${MdocIssuerFunctionLogGroup.Arn}:*
+              - Sid: SignWithDocumentSigningKey
+                Effect: Allow
+                Action:
+                  - kms:Sign
+                Resource: !Ref DocumentSigningKeyArn
+
+  MdocIssuerFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Metadata:
+      checkov:
+        skip:
+          - id: CKV_AWS_158
+            comment: "KMS encryption not required as the log group does not contain sensitive data."
+    Properties:
+      LogGroupName: !Sub /aws/lambda/mdoc-issuer-${Environment}${NameSuffix}
+      RetentionInDays: !FindInMap
+        - EnvironmentVariables
+        - !Ref Environment
+        - CloudwatchLogRetentionDays

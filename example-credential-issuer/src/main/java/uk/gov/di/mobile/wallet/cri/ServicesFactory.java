@@ -33,7 +33,9 @@ import uk.gov.di.mobile.wallet.cri.credential.mdoc.cbor.JacksonCBOREncoderProvid
 import uk.gov.di.mobile.wallet.cri.credential.mdoc.cose.COSEKeyFactory;
 import uk.gov.di.mobile.wallet.cri.credential.mdoc.cose.COSESigner;
 import uk.gov.di.mobile.wallet.cri.credential.mdoc.mobile_driving_licence.DrivingLicenceDocument;
+import uk.gov.di.mobile.wallet.cri.credential.mdoc.simple_mdoc.MdocIssuerLambdaClient;
 import uk.gov.di.mobile.wallet.cri.credential.mdoc.simple_mdoc.SimpleDocument;
+import uk.gov.di.mobile.wallet.cri.credential.mdoc.simple_mdoc.SimpleMdocLambdaHandler;
 import uk.gov.di.mobile.wallet.cri.credential.proof.ProofJwtService;
 import uk.gov.di.mobile.wallet.cri.credential.util.CredentialExpiryCalculator;
 import uk.gov.di.mobile.wallet.cri.credential_offer.CredentialOfferService;
@@ -54,6 +56,7 @@ import uk.gov.di.mobile.wallet.cri.services.signing.KmsService;
 import java.io.IOException;
 import java.net.URL;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -160,13 +163,27 @@ public class ServicesFactory {
                         issuerSignedFactory,
                         CredentialType.SIMPLE_MDOC.getType());
 
+        Optional<SimpleMdocLambdaHandler> simpleMdocLambdaHandler =
+                configurationService.isMdocIssuerLambdaEnabled()
+                        ? Optional.of(
+                                new SimpleMdocLambdaHandler(
+                                        new MdocIssuerLambdaClient(
+                                                MdocIssuerLambdaClient.getClient(
+                                                        configurationService),
+                                                configurationService
+                                                        .getMdocIssuerLambdaFunctionName()),
+                                        certificateProvider,
+                                        configurationService.getDocumentSigningKey1Arn()))
+                        : Optional.empty();
+
         CredentialHandlerFactory credentialHandlerFactory =
                 new CredentialHandlerFactory(
                         basicCheckCredentialBuilder,
                         socialSecurityCredentialBuilder,
                         digitalVeteranCardCredentialBuilder,
                         drivingLicenceMdocCredentialBuilder,
-                        simpleDocumentMdocBuilder);
+                        simpleDocumentMdocBuilder,
+                        simpleMdocLambdaHandler);
 
         StatusListRequestTokenBuilder statusListRequestTokenBuilder =
                 new StatusListRequestTokenBuilder(configurationService, kmsService);
