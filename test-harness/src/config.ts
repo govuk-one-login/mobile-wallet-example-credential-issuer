@@ -11,6 +11,7 @@ const ENV_VARS = {
   CLIENT_ID: "CLIENT_ID",
   CREDENTIAL_FORMAT: "CREDENTIAL_FORMAT",
   HAS_NOTIFICATION_ENDPOINT: "HAS_NOTIFICATION_ENDPOINT",
+  SKIP_NEGATIVE_TESTS: "SKIP_NEGATIVE_TESTS",
 } as const;
 
 /**
@@ -57,6 +58,15 @@ export function getClientId(): string {
 
 export function getHasNotificationEndpoint(): string {
   return getEnvVarValue(ENV_VARS.HAS_NOTIFICATION_ENDPOINT);
+}
+
+/**
+ * Whether the negative tests ("Credential (Invalid Requests)") should be skipped.
+ * Optional: defaults to false. Set SKIP_NEGATIVE_TESTS=true when running against an environment where
+ * signature verification is disabled, as the negative tests would then redeem the credential offer.
+ */
+export function getSkipNegativeTests(): boolean {
+  return process.env[ENV_VARS.SKIP_NEGATIVE_TESTS] === "true";
 }
 
 export function getCredentialFormat(): "jwt" | "mdoc" {

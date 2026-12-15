@@ -84,6 +84,18 @@ The service will be available at http://localhost:8080.
 
 `./gradlew test`
 
+### Pipeline test container
+
+The deploy pipeline's test stage (`build` environment) runs the image built from [`test-harness/Dockerfile.test`](../test-harness/Dockerfile.test). The image is pushed to ECR as `latest` by the `push-to-main` workflow (and by `dev-deploy` for `dev`, before the stack is deployed).
+
+It does not run the example credential issuer unit tests (these run in CI via `./gradlew test`) and it does not currently run the test harness. It checks that the deployed issuer can create a credential offer:
+
+1. The buildspec exports the stack outputs as `CFN_<OutputKey>`.
+2. `run-pipeline-tests.sh` creates a test document through the document builder (`CredIssuerCredentialStoreUrl`) and requests an mdoc credential offer from the issuer (`CredIssuerFriendlyUrl`).
+3. `credential-offer-output.test.ts` (Jest, run inside the container) checks the offer is valid. The JUnit report is written to `$TEST_REPORT_ABSOLUTE_DIR/report-credential-offer.xml`.
+
+The offer, including its pre-authorised code, is printed to the CodeBuild log. See the [test harness README](../test-harness/README.md) for details of the harness and the `--skip-negative-tests` option.
+
 ### Infrastructure static analysis
 
 `./gradlew checkov`

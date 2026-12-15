@@ -20,12 +20,12 @@
     "@peculiar/x509": "^3.1.0",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
-    "axios": "^1.21.1",
+    "axios": "^1.22.0",
     "bs58": "^6.0.0",
     "cbor2": "^2.4.2",
     "ecdsa-sig-formatter": "^1.0.11",
     "express": "^5.3.0",
-    "jose": "^6.2.18",
+    "jose": "^6.3.0",
     "reflect-metadata": "^0.2.2"
   },
   "devDependencies": {
@@ -33,21 +33,23 @@
     "@types/express": "^5.0.6",
     "@types/jest": "^30.0.0",
     "@types/jsonwebtoken": "^9.0.10",
-    "@types/node": "^26.6.6",
-    "@typescript-eslint/eslint-plugin": "^8.73.0",
-    "@typescript-eslint/parser": "^8.73.0",
-    "eslint": "10.15.0",
-    "eslint-config-prettier": "^10.1.8",
+    "@types/node": "^26.6.11",
+    "@typescript-eslint/eslint-plugin": "^8.74.0",
+    "@typescript-eslint/parser": "^8.74.0",
+    "eslint": "10.16.0",
+    "eslint-config-prettier": "^10.1.9",
     "jest": "^30.5.2",
     "jest-junit": "^17.0.0",
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.2",
     "ts-jest": "^29.4.15",
     "ts-node": "^10.9.2",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.73.0"
+    "typescript-eslint": "^8.74.0"
   },
   "overrides": {
     "brace-expansion": "5.0.12",
-    "diff": "9.0.0"
+    "diff": "9.0.0",
+    "glob": "14.0.8",
+    "minimatch": "11.0.10"
   }
 }

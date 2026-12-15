@@ -109,7 +109,7 @@ jobs:
     with:
       # The deploy pipeline's CodeBuild test project is LINUX_CONTAINER (x86_64), so build an amd64 image
       runner: ubuntu-24.04
-      docker-context-directory: ./example-credential-issuer
+      docker-context-directory: ./test-harness
     secrets:
       AWS_ROLE_ARN: ${{ secrets.BUILD_EXAMPLE_CRI_GH_ACTIONS_ROLE_ARN }}
       TEST_ECR_REPOSITORY: ${{ secrets.BUILD_EXAMPLE_CRI_TEST_ECR_REPOSITORY_NAME }}

@@ -1013,6 +1013,38 @@ h6XK6xERRLkY5jjINTt8TkU=
       });
     });
 
+    describe("Key authorizations", () => {
+      it("should be valid when 'keyAuthorizations' is absent", async () => {
+        const credential = new TestMDLBuilder().build();
+
+        expect(await isValidCredential(credential, rootCertificate)).toBe(true);
+      });
+
+      it("should be valid when 'keyAuthorizations' has non-empty 'nameSpaces'", async () => {
+        const credential = new TestMDLBuilder()
+          .withKeyAuthorizations(["org.iso.18013.5.1", "org.iso.18013.5.1.GB"])
+          .build();
+
+        expect(await isValidCredential(credential, rootCertificate)).toBe(true);
+      });
+
+      it("should throw MDLValidationError when 'keyAuthorizations' has empty 'nameSpaces'", async () => {
+        const credential = new TestMDLBuilder()
+          .withKeyAuthorizations([])
+          .build();
+
+        expect.assertions(2);
+        try {
+          await isValidCredential(credential, rootCertificate);
+        } catch (error) {
+          expect(error).toBeInstanceOf(MDLValidationError);
+          expect((error as Error).message).toContain(
+            "MobileSecurityObject does not comply with schema",
+          );
+        }
+      });
+    });
+
     describe("Device key", () => {
       it("should throw MDLValidationError when it has invalid keys", async () => {
         const credential = new TestMDLBuilder()

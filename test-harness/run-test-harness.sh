@@ -37,6 +37,7 @@ Optional arguments:
   --has-notification-endpoint BOOL  Whether CRI has notification endpoint (default: true)
   --wallet-subject-id ID     Wallet subject ID (default: test ID)
   --client-id ID             Client ID (default: TEST_CLIENT_ID)
+  --skip-negative-tests      Skip the "Credential (Invalid Requests)" tests (use when signature verification is disabled)
   --help, -h                 Show this help message
 
 EOF
@@ -82,6 +83,7 @@ CRI_URL="http://localhost:8080"
 HAS_NOTIFICATION_ENDPOINT="true"
 WALLET_SUBJECT_ID="urn:fdc:wallet.account.gov.uk:2024:DtPT8x-dp_73tnlY3KNTiCitziN9GEherD16bqxNt9i"
 CLIENT_ID="TEST_CLIENT_ID"
+SKIP_NEGATIVE_TESTS="false"
 
 # Parse command line arguments
 while [[ $# -gt 0 ]]; do
@@ -126,6 +128,10 @@ while [[ $# -gt 0 ]]; do
       CLIENT_ID="$2"
       shift 2
       ;;
+    --skip-negative-tests)
+      SKIP_NEGATIVE_TESTS="true"
+      shift
+      ;;
     *)
       log_error "Unknown option: $1"
       show_usage
@@ -156,6 +162,7 @@ cat << EOF
   Has Notification Endpoint: $HAS_NOTIFICATION_ENDPOINT
   Wallet Subject ID: $WALLET_SUBJECT_ID
   Client ID: $CLIENT_ID
+  Skip Negative Tests: $SKIP_NEGATIVE_TESTS
 EOF
 
 # Build Docker image
@@ -184,6 +191,7 @@ docker run --rm \
   -e HAS_NOTIFICATION_ENDPOINT="$HAS_NOTIFICATION_ENDPOINT" \
   -e WALLET_SUBJECT_ID="$WALLET_SUBJECT_ID" \
   -e CLIENT_ID="$CLIENT_ID" \
+  -e SKIP_NEGATIVE_TESTS="$SKIP_NEGATIVE_TESTS" \
   test-harness
 
 log_info "Test harness completed. Check ./output/ for results."

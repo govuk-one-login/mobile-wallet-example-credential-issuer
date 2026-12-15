@@ -85,13 +85,13 @@ npm run format
 
 ### Run the test harness against a deployed Example Credential Issuer
 
-Before running the test harness against the env you must comment out the negative tests `Credential (Invalid Requests)`
-in test-harness/test/credential-issuer-tests.test.ts. This because signature verification is disabled in dev and integration
-and the negative tests assume signature verification is enabled so the request is rejected early; with it disabled the
-request proceeds and consumes the offer. Since the check is disabled the credential offer is redeemed and
-the happy path tests do not work.
+Before running the test harness against an env where signature verification is disabled (dev, integration and build), pass
+`--skip-negative-tests` to skip the `Credential (Invalid Requests)` tests. The negative tests assume signature
+verification is enabled so the request is rejected early; with it disabled the request proceeds and consumes the offer,
+so the credential offer is redeemed and the happy path tests do not work.
 
-A future improvement can be to pass a flag eg `signature-verification-disabled=true` which will skip the negative tests.
+The flag sets the `SKIP_NEGATIVE_TESTS=true` environment variable in the harness container. The pipeline test container
+(`Dockerfile.test`, via `run-pipeline-tests.sh`) always sets it, as it only runs in the build environment.
 
 Use the following commands to run the tests against an Example Credential Issuer that is deployed in the Wallet Onboarding
 Products environment.
@@ -104,6 +104,7 @@ CLIENT_ID=$(aws ssm get-parameter \
   --query 'Parameter.Value' --output text --region eu-west-2)
 
 ./run-test-harness.sh mdoc "<CREDENTIAL_OFFER_DEEP_LINK>" \
+  --skip-negative-tests \
   --cri-url "<CRI_URL>" \
   --test-harness-url "<AUTHORISATION_SERVER_URL>" \
   --client-id "$CLIENT_ID" \
@@ -137,6 +138,7 @@ Use command-line flags to configure the following optional parameters:
 - `--wallet-subject-id`: the walletSubjectId your service is expecting (default: `urn:fdc:wallet.account.gov.uk:2024:DtPT8x-dp_73tnlY3KNTiCitziN9GEherD16bqxNt9i`)
 - `--client-id`: the GOV.UK One Login client ID of your service (default: `TEST_CLIENT_ID`)
 - `--has-notification-endpoint`: boolean indicating whether the CRI implements the notification endpoint (default: `true`)
+- `--skip-negative-tests`: skip the `Credential (Invalid Requests)` tests (default: run them)
 - `--container-name`: Docker container name (default: `test-harness`)
 - `--network-name`: Docker network name (default: `bridge`)
 - `--test-harness-url`: Test harness URL (auto-derived from `--network-name` and `--container-name` if not set)
