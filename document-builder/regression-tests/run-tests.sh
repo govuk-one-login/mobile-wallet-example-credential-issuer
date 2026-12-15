@@ -1,23 +1,33 @@
 #!/bin/bash
 set -euo pipefail
 
-# $CFN_DocBuilderFriendlyUrl is a bare hostname provided automatically by the
-# pipeline from the DocBuilderFriendlyUrl CloudFormation output in deploy/template.yaml
-export BASE_URL="https://${CFN_DocBuilderFriendlyUrl}"
+case "${TEST_ENVIRONMENT:-}" in
+  dev|build)
+    ;;
+  *)
+    echo "Unsupported or missing TEST_ENVIRONMENT: ${TEST_ENVIRONMENT:-}" >&2
+    exit 1
+    ;;
+esac
 
-run_tests() {
-  cd /regression-tests
-  ./node_modules/.bin/playwright test
-}
-
-# Only run against build — staging and integration do not have the full stack
-# available and the pipeline TestReportFormat would not be satisfied by an empty run.
-# The test image is only pushed from the push-to-main.yml workflow which targets build.
-if [[ "${TEST_ENVIRONMENT:-}" == "build" ]]; then
-  if run_tests; then
-    cp -rf /results "$TEST_REPORT_ABSOLUTE_DIR"
-  else
-    cp -rf /results "$TEST_REPORT_ABSOLUTE_DIR"
+if [[ -z "${BASE_URL:-}" ]]; then
+  if [[ -z "${CFN_DocBuilderFriendlyUrl:-}" ]]; then
+    echo "BASE_URL or CFN_DocBuilderFriendlyUrl must be set" >&2
     exit 1
   fi
+
+  BASE_URL="https://${CFN_DocBuilderFriendlyUrl}"
 fi
+
+REPORT_DIR="${TEST_REPORT_ABSOLUTE_DIR:-/results}"
+mkdir -p "$REPORT_DIR"
+if [[ ! -w "$REPORT_DIR" ]]; then
+  echo "Test report directory is not writable: $REPORT_DIR" >&2
+  exit 1
+fi
+
+export BASE_URL
+export PLAYWRIGHT_JUNIT_OUTPUT_FILE="${REPORT_DIR%/}/regression.xml"
+
+cd /regression-tests
+exec ./node_modules/.bin/playwright test
