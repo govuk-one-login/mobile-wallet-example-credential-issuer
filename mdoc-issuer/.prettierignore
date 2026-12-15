@@ -1,0 +1,4 @@
+.aws-sam/
+coverage/
+node_modules/
+.verify/

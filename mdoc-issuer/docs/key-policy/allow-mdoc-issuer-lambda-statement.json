@@ -1,0 +1,16 @@
+{
+  "Sid": "AllowMdocIssuerLambdaToSign",
+  "Effect": "Allow",
+  "Principal": {
+    "AWS": "arn:aws:iam::219494607463:root"
+  },
+  "Action": "kms:Sign",
+  "Resource": "*",
+  "Condition": {
+    "ArnEquals": {
+      "aws:PrincipalArn": [
+        "arn:aws:iam::219494607463:role/mdoc-issuer-dev-poc-lambda-role"
+      ]
+    }
+  }
+}

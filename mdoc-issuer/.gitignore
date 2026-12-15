@@ -1,0 +1,9 @@
+.aws-sam/
+node_modules/
+coverage/
+samconfig.toml
+*.pem
+.local-library-info
+local-lib/
+.verify/
+.key-policy-work/

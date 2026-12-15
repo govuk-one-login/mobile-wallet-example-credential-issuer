@@ -61,6 +61,39 @@ public class ConfigurationService extends Configuration {
     }
 
     /**
+     * Gets the Lambda endpoint for local development, where the mdoc issuer Lambda runs under
+     * {@code sam local start-lambda}.
+     *
+     * @return The local Lambda endpoint URL
+     */
+    public String getLambdaEndpoint() {
+        return getEnvOrDefault("LAMBDA_ENDPOINT", "http://localhost:3001");
+    }
+
+    // ===========================================
+    // MDOC ISSUER LAMBDA
+    // ===========================================
+    /**
+     * Whether SIMPLE_MDOC credentials are built by the mdoc issuer Lambda instead of the Java
+     * builder. Off unless set to "true".
+     *
+     * @return True when the mdoc issuer Lambda is enabled
+     */
+    public boolean isMdocIssuerLambdaEnabled() {
+        return Boolean.parseBoolean(getEnvOrDefault("MDOC_ISSUER_LAMBDA_ENABLED", "false"));
+    }
+
+    /**
+     * Gets the name of the mdoc issuer Lambda. The default is the logical ID that {@code sam local}
+     * uses.
+     *
+     * @return The mdoc issuer Lambda function name
+     */
+    public String getMdocIssuerLambdaFunctionName() {
+        return getEnvOrDefault("MDOC_ISSUER_LAMBDA_FUNCTION_NAME", "MdocIssuerFunction");
+    }
+
+    /**
      * Gets the DynamoDB table name for credential offer caching.
      *
      * @return The DynamoDB table name

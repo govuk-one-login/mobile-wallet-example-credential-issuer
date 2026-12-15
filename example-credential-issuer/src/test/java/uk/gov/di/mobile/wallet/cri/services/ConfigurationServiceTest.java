@@ -307,4 +307,43 @@ class ConfigurationServiceTest {
         environmentVariables.set("ENVIRONMENT", "build");
         assertEquals(false, configurationService.isSigV4Enabled());
     }
+
+    @Test
+    void Should_DisableTheMdocIssuerLambda_By_Default() {
+        assertEquals(false, configurationService.isMdocIssuerLambdaEnabled());
+    }
+
+    @Test
+    void Should_EnableTheMdocIssuerLambda_When_FlagIsTrue() {
+        environmentVariables.set("MDOC_ISSUER_LAMBDA_ENABLED", "true");
+        assertEquals(true, configurationService.isMdocIssuerLambdaEnabled());
+    }
+
+    @Test
+    void Should_DisableTheMdocIssuerLambda_When_FlagIsNotTrue() {
+        environmentVariables.set("MDOC_ISSUER_LAMBDA_ENABLED", "yes");
+        assertEquals(false, configurationService.isMdocIssuerLambdaEnabled());
+    }
+
+    @Test
+    void Should_ReturnTheLocalMdocIssuerFunctionName_By_Default() {
+        assertEquals("MdocIssuerFunction", configurationService.getMdocIssuerLambdaFunctionName());
+    }
+
+    @Test
+    void Should_ReturnTheMdocIssuerFunctionName_When_Set() {
+        environmentVariables.set("MDOC_ISSUER_LAMBDA_FUNCTION_NAME", "mdoc-issuer-dev");
+        assertEquals("mdoc-issuer-dev", configurationService.getMdocIssuerLambdaFunctionName());
+    }
+
+    @Test
+    void Should_ReturnTheLocalLambdaEndpoint_By_Default() {
+        assertEquals("http://localhost:3001", configurationService.getLambdaEndpoint());
+    }
+
+    @Test
+    void Should_ReturnTheLambdaEndpoint_When_Set() {
+        environmentVariables.set("LAMBDA_ENDPOINT", "http://127.0.0.1:3002");
+        assertEquals("http://127.0.0.1:3002", configurationService.getLambdaEndpoint());
+    }
 }

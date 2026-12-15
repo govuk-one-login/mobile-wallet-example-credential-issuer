@@ -21,6 +21,7 @@ import { getPhoto } from "../utils/photoUtils";
 import { uploadPhoto } from "../services/s3Service";
 import { validateSimpleDocumentForm } from "./helpers/SimpleDocumentFormValidator";
 import { ENVIRONMENTS } from "../config/environments";
+import { logger } from "../middleware/logger";
 
 const CREDENTIAL_TYPE = CredentialType.SimpleDocument;
 const FISH_TYPES = [
@@ -107,6 +108,14 @@ export function simpleDocumentBuilderPostController({
         expectedUpdateSeconds: null,
         timeToLive: getTimeToLiveEpoch(getTableItemTtl()),
       });
+      logger.info(
+        {
+          itemId,
+          documentNumber: data.document_number,
+          docType: CREDENTIAL_TYPE,
+        },
+        "Simple document saved",
+      );
 
       const redirectUrl = getViewCredentialOfferRedirectUrl({
         itemId,
