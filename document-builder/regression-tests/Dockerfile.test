@@ -14,8 +14,10 @@ COPY package.json package-lock.json ./
 RUN mkdir -p /ms-playwright /results \
     && npm ci --ignore-scripts --no-audit --no-fund \
     && ./node_modules/.bin/playwright install chromium --with-deps \
-    && apt-get install -y --no-install-recommends curl unzip \
-    && curl --fail --show-error --location "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip" \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl unzip \
+    && update-ca-certificates \
+    && curl --proto "=https" --tlsv1.2 --fail --show-error --location "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip" \
     && unzip awscliv2.zip && ./aws/install \
     && rm -rf awscliv2.zip aws \
     && apt-get clean && rm -rf /var/lib/apt/lists/* \
