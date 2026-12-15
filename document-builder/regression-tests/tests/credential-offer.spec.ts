@@ -10,7 +10,7 @@ test("creates a test driving licence and displays its credential offer", async (
   test.setTimeout(90_000);
 
   await page.goto("/dvs/start");
-  await page.getByRole("link", { name: "Start now" }).click();
+  await page.getByRole("button", { name: "Start now" }).click();
 
   await page
     .getByRole("radio", {

@@ -12,7 +12,7 @@ test("opens the public DVS journey selector from the start page", async ({
     /Create or revoke a test digital driving licence/i,
   );
 
-  await page.getByRole("link", { name: "Start now" }).click();
+  await page.getByRole("button", { name: "Start now" }).click();
 
   await expect(page).toHaveURL(/\/dvs\/select-journey$/);
   await expect(
