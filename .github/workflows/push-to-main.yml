@@ -135,10 +135,27 @@ jobs:
     secrets:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
-  document-builder-deploy:
-    name: Document Builder - Deploy
+  document-builder-test-container-push:
+    name: Document Builder - Push test container to ECR
     needs: [detect-changes, document-builder-code-analysis]
     if: ${{ always() && needs.detect-changes.outputs.document-builder == 'true' && needs.document-builder-code-analysis.result == 'success' }}
+    permissions:
+      id-token: write
+      contents: read
+    uses: ./.github/workflows/_reusable-test-container-push-ecr.yml
+    with:
+      # The deploy pipeline's CodeBuild test project is LINUX_CONTAINER (x86_64), so build an amd64 image
+      runner: ubuntu-24.04
+      docker-context-directory: ./document-builder/regression-tests
+    secrets:
+      AWS_ROLE_ARN: ${{ secrets.BUILD_DOC_BUILDER_GH_ACTIONS_ROLE_ARN }}
+      TEST_ECR_REPOSITORY: ${{ secrets.BUILD_DOC_BUILDER_TEST_ECR_REPOSITORY_NAME }}
+      CONTAINER_SIGN_KMS_KEY: ${{ secrets.BUILD_DOC_BUILDER_CONTAINER_SIGNER_KMS_KEY_ARN }}
+
+  document-builder-deploy:
+    name: Document Builder - Deploy
+    needs: [detect-changes, document-builder-code-analysis, document-builder-test-container-push]
+    if: ${{ always() && needs.detect-changes.outputs.document-builder == 'true' && needs.document-builder-code-analysis.result == 'success' && needs.document-builder-test-container-push.result == 'success' }}
     permissions:
       id-token: write
       contents: read
