@@ -1,0 +1,34 @@
+FROM node:22-bookworm-slim
+
+LABEL org.opencontainers.image.title="Document Builder regression test image"
+LABEL org.opencontainers.image.description="Playwright regression test image consumed by the Document Builder SAM pipeline Test action"
+LABEL org.opencontainers.image.source="https://github.com/govuk-one-login/mobile-wallet-example-credential-issuer"
+
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+
+RUN adduser --disabled-password --gecos "" --home /regression-tests test
+
+WORKDIR /regression-tests
+
+COPY package.json package-lock.json ./
+RUN mkdir -p /ms-playwright /results \
+    && npm ci --ignore-scripts --no-audit --no-fund \
+    && ./node_modules/.bin/playwright install chromium --with-deps \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl unzip \
+    && update-ca-certificates \
+    && curl --proto "=https" --tlsv1.2 --fail --show-error --location "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip" \
+    && unzip awscliv2.zip && ./aws/install \
+    && rm -rf awscliv2.zip aws \
+    && apt-get clean && rm -rf /var/lib/apt/lists/* \
+    && chown -R test:test /regression-tests /ms-playwright /results
+
+COPY playwright.config.ts ./
+COPY tests/ ./tests/
+COPY run-tests.sh /
+
+RUN chmod +x /run-tests.sh
+
+USER test
+
+ENTRYPOINT ["/run-tests.sh"]
