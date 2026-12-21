@@ -1,0 +1,25 @@
+{
+  "document": {
+    "family_name": "Doe",
+    "given_name": "Jane",
+    "portrait": "/9j/4AECAw==",
+    "birth_date": "15-06-1990",
+    "issue_date": "01-01-2024",
+    "expiry_date": "31-12-2033",
+    "issuing_country": "GB",
+    "document_number": "ABC123456",
+    "type_of_fish": "Salmon",
+    "number_of_fishing_rods": 2
+  },
+  "context": {
+    "docType": "uk.gov.account.wallet-onboarding.example-credential-issuer.simplemdoc.1",
+    "deviceKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE7SdNoXZ6WtNtH9USAPpsJx91HflxylE2vBQT/7nIzrvtKVD3zVVI6oOgPw4WtAZ2ApmL7u1GqqRSygaO9mrfdg==",
+    "signingCertificate": "MIIBujCCAV+gAwIBAgIUXhYiEGtTIXDrwWCNwdUJXcWw1jMwCgYIKoZIzj0EAwIwQTELMAkGA1UEBhMCR0IxMjAwBgNVBAMMKW1ETCBFeGFtcGxlIElBQ0EgUm9vdCAtIExPQ0FMIGVudmlyb25tZW50MCAXDTI2MDkwODIwMDM1OVoYDzIxMzYwMzE1MjAwMzU5WjAyMQswCQYDVQQGEwJHQjEjMCEGA1UEAwwaRXhhbXBsZSBJc3N1ZXIgRFNDIChMT0NBTCkwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAT40qLhClhX9q+pMUWiV1EhgRlpGAoX+q/7Emx6TrcSHZwqf3bbOUkePYqCXNKUubjf0F8VgYNhV63pbumS8hh+o0IwQDAdBgNVHQ4EFgQUUEFaKCPaFeO4k2J0HFMU+8bHM4swHwYDVR0jBBgwFoAU8a3zT5qMoVmtvIxRdOxibeMTCfwwCgYIKoZIzj0EAwIDSQAwRgIhAKeIMDWJaF8YmAsH6sALj3t1+yfry37Ylc/pVf53w5F1AiEAwMtpQcdDtR8bLUMyYHcV5GsRG+yi4Szy8mU9iCBIkjo=",
+    "signingKeyArn": "arn:aws:kms:eu-west-2:000000000000:key/1291b7bc-3d2c-47f0-a52a-cb6cb0fba6b4",
+    "statusList": {
+      "idx": 1,
+      "uri": "https://status-list.example/statuslists/abc"
+    },
+    "credentialTtlSeconds": 2592000
+  }
+}
