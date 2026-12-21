@@ -13,9 +13,9 @@ repositories {
 }
 
 ext {
-	awsSdkVersion = "2.60.0"
+	awsSdkVersion = "2.60.4"
 	dropwizardVersion = "5.0.2"
-	jacksonVersion = "2.23.0"
+	jacksonVersion = "2.23.1"
 	lombokVersion = "1.18.48"
 }
 
